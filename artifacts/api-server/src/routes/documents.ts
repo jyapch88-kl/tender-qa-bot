@@ -75,8 +75,8 @@ router.post(
         insertedDocs.push({ id: doc.id, fileName, chunkCount: chunks.length });
       }
 
-      res.json({
-        message: `${insertedDocs.length} file(s) processed`,
+      res.status(201).json({
+        filesProcessed: insertedDocs.length,
         documents: insertedDocs,
       });
     } catch (err: unknown) {
@@ -87,9 +87,10 @@ router.post(
 );
 
 router.delete("/documents/:id", requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(req.params["id"] as string, 10);
+  await db.delete(documentChunksTable).where(eq(documentChunksTable.documentId, id));
   await db.delete(tenderDocumentsTable).where(eq(tenderDocumentsTable.id, id));
-  res.json({ success: true });
+  res.status(204).end();
 });
 
 export default router;

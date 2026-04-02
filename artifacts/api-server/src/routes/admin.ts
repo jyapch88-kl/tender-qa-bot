@@ -24,7 +24,7 @@ router.get("/admin/users", requireAdmin, async (req, res): Promise<void> => {
 });
 
 router.patch("/admin/users/:id", requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(req.params["id"] as string, 10);
   const { status, role } = req.body as { status?: string; role?: string };
 
   if (!status && !role) {
@@ -51,9 +51,9 @@ router.patch("/admin/users/:id", requireAdmin, async (req, res): Promise<void> =
 });
 
 router.delete("/admin/users/:id", requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(req.params["id"] as string, 10);
   await db.delete(userAccessTable).where(eq(userAccessTable.id, id));
-  res.json({ success: true });
+  res.status(204).end();
 });
 
 router.get("/admin/stats", requireAdmin, async (req, res): Promise<void> => {

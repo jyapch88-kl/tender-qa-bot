@@ -126,6 +126,12 @@ function HomeRedirect() {
   );
 }
 
+function RedirectTo({ to }: { to: string }) {
+  const [, setLocation] = useLocation();
+  useEffect(() => { setLocation(to, { replace: true }); }, [to, setLocation]);
+  return null;
+}
+
 function AppRoutes() {
   const [, setLocation] = useLocation();
   return (
@@ -152,7 +158,7 @@ function AppRoutes() {
                 </AuthGuard>
               </Show>
               <Show when="signed-out">
-                {() => { setLocation("/"); return null; }}
+                <RedirectTo to="/" />
               </Show>
             </Route>
             <Route path="/admin">
@@ -164,7 +170,7 @@ function AppRoutes() {
                 </AuthGuard>
               </Show>
               <Show when="signed-out">
-                {() => { setLocation("/"); return null; }}
+                <RedirectTo to="/" />
               </Show>
             </Route>
             <Route component={NotFound} />

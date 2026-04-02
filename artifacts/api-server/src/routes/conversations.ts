@@ -31,11 +31,11 @@ router.post("/conversations", requireApproved, async (req, res): Promise<void> =
     .values({ userId, title: title ?? "New Conversation" })
     .returning();
 
-  res.json(convo);
+  res.status(201).json(convo);
 });
 
 router.get("/conversations/:id", requireApproved, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(req.params["id"] as string, 10);
   const userId = req.userAccess!.id;
 
   const [convo] = await db
@@ -59,7 +59,7 @@ router.get("/conversations/:id", requireApproved, async (req, res): Promise<void
 });
 
 router.delete("/conversations/:id", requireApproved, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(req.params["id"] as string, 10);
   const userId = req.userAccess!.id;
 
   const [convo] = await db
@@ -74,11 +74,11 @@ router.delete("/conversations/:id", requireApproved, async (req, res): Promise<v
   }
 
   await db.delete(conversationsTable).where(eq(conversationsTable.id, id));
-  res.json({ success: true });
+  res.status(204).end();
 });
 
 router.post("/conversations/:id/messages", requireApproved, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(req.params["id"] as string, 10);
   const userId = req.userAccess!.id;
   const { content } = req.body as { content: string };
 
@@ -104,40 +104,44 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
     content,
   });
 
-  const tsQuery = content
-    .trim()
-    .split(/\s+/)
-    .filter((w) => w.length > 1)
-    .slice(0, 10)
-    .join(" & ");
+  const searchQuery = content.trim();
 
-  const relevantChunks = tsQuery
-    ? await db.execute<{
-        id: number;
-        content: string;
-        chapter_number: string | null;
-        chapter_title: string | null;
-        rank: number;
-      }>(sql`
+  let relevantChunks: {
+    id: number;
+    content: string;
+    chapter_number: string | null;
+    chapter_title: string | null;
+    rank: number;
+  }[] = [];
+
+  try {
+    const result = await db.execute<{
+      id: number;
+      content: string;
+      chapter_number: string | null;
+      chapter_title: string | null;
+      rank: number;
+    }>(sql`
       SELECT 
         dc.id,
         dc.content,
         dc.chapter_number,
         dc.chapter_title,
-        ts_rank(dc.search_vector, to_tsquery('english', ${tsQuery})) AS rank
+        ts_rank(dc.search_vector, plainto_tsquery('english', ${searchQuery})) AS rank
       FROM document_chunks dc
       WHERE dc.search_vector IS NOT NULL
-        AND dc.search_vector @@ to_tsquery('english', ${tsQuery})
+        AND dc.search_vector @@ plainto_tsquery('english', ${searchQuery})
       ORDER BY rank DESC
       LIMIT 8
-    `)
-    : { rows: [] };
-
-  const chunks = relevantChunks.rows;
+    `);
+    relevantChunks = result.rows;
+  } catch {
+    relevantChunks = [];
+  }
 
   const contextBlock =
-    chunks.length > 0
-      ? chunks
+    relevantChunks.length > 0
+      ? relevantChunks
           .map((c, i) => {
             const citation = c.chapter_number
               ? `Chapter ${c.chapter_number}${c.chapter_title ? ` - ${c.chapter_title}` : ""}`
@@ -201,8 +205,7 @@ ${contextBlock}
       content: fullContent,
     });
 
-    const titleIsDefault =
-      convo.title === "New Conversation" || convo.title === "New Conversation";
+    const titleIsDefault = convo.title === "New Conversation";
     if (titleIsDefault) {
       const titleWords = content.trim().split(/\s+/).slice(0, 6).join(" ");
       const newTitle = titleWords.length > 0 ? titleWords : "Conversation";
@@ -217,7 +220,7 @@ ${contextBlock}
         .where(eq(conversationsTable.id, id));
     }
 
-    const sources = chunks.map((c) => ({
+    const sources = relevantChunks.map((c) => ({
       chapterNumber: c.chapter_number,
       chapterTitle: c.chapter_title,
     }));
