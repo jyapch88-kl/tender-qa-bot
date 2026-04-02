@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Tender Q&A Bot"
+version = "1.0.0"
+id = "artifacts/tender-bot"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20116
+
+[services.development]
+run = "pnpm --filter @workspace/tender-bot run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/tender-bot", "run", "build" ]
+publicDir = "artifacts/tender-bot/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20116"
+BASE_PATH = "/"

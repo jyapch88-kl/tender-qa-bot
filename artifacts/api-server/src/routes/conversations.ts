@@ -1,0 +1,233 @@
+import { Router } from "express";
+import { db } from "@workspace/db";
+import {
+  conversationsTable,
+  messagesTable,
+  documentChunksTable,
+  tenderDocumentsTable,
+} from "@workspace/db/schema";
+import { eq, sql, desc } from "drizzle-orm";
+import { requireApproved } from "../middlewares/requireAuth";
+import { openai } from "../lib/openai";
+
+const router = Router();
+
+router.get("/conversations", requireApproved, async (req, res): Promise<void> => {
+  const userId = req.userAccess!.id;
+  const convos = await db
+    .select()
+    .from(conversationsTable)
+    .where(eq(conversationsTable.userId, userId))
+    .orderBy(desc(conversationsTable.updatedAt));
+  res.json(convos);
+});
+
+router.post("/conversations", requireApproved, async (req, res): Promise<void> => {
+  const userId = req.userAccess!.id;
+  const { title } = req.body as { title?: string };
+
+  const [convo] = await db
+    .insert(conversationsTable)
+    .values({ userId, title: title ?? "New Conversation" })
+    .returning();
+
+  res.json(convo);
+});
+
+router.get("/conversations/:id", requireApproved, async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  const userId = req.userAccess!.id;
+
+  const [convo] = await db
+    .select()
+    .from(conversationsTable)
+    .where(eq(conversationsTable.id, id))
+    .limit(1);
+
+  if (!convo || convo.userId !== userId) {
+    res.status(404).json({ error: "Conversation not found" });
+    return;
+  }
+
+  const msgs = await db
+    .select()
+    .from(messagesTable)
+    .where(eq(messagesTable.conversationId, id))
+    .orderBy(messagesTable.createdAt);
+
+  res.json({ ...convo, messages: msgs });
+});
+
+router.delete("/conversations/:id", requireApproved, async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  const userId = req.userAccess!.id;
+
+  const [convo] = await db
+    .select()
+    .from(conversationsTable)
+    .where(eq(conversationsTable.id, id))
+    .limit(1);
+
+  if (!convo || convo.userId !== userId) {
+    res.status(404).json({ error: "Conversation not found" });
+    return;
+  }
+
+  await db.delete(conversationsTable).where(eq(conversationsTable.id, id));
+  res.json({ success: true });
+});
+
+router.post("/conversations/:id/messages", requireApproved, async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  const userId = req.userAccess!.id;
+  const { content } = req.body as { content: string };
+
+  if (!content?.trim()) {
+    res.status(400).json({ error: "content is required" });
+    return;
+  }
+
+  const [convo] = await db
+    .select()
+    .from(conversationsTable)
+    .where(eq(conversationsTable.id, id))
+    .limit(1);
+
+  if (!convo || convo.userId !== userId) {
+    res.status(404).json({ error: "Conversation not found" });
+    return;
+  }
+
+  await db.insert(messagesTable).values({
+    conversationId: id,
+    role: "user",
+    content,
+  });
+
+  const tsQuery = content
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length > 1)
+    .slice(0, 10)
+    .join(" & ");
+
+  const relevantChunks = tsQuery
+    ? await db.execute<{
+        id: number;
+        content: string;
+        chapter_number: string | null;
+        chapter_title: string | null;
+        rank: number;
+      }>(sql`
+      SELECT 
+        dc.id,
+        dc.content,
+        dc.chapter_number,
+        dc.chapter_title,
+        ts_rank(to_tsvector('english', dc.content), to_tsquery('english', ${tsQuery})) AS rank
+      FROM document_chunks dc
+      WHERE to_tsvector('english', dc.content) @@ to_tsquery('english', ${tsQuery})
+      ORDER BY rank DESC
+      LIMIT 8
+    `)
+    : { rows: [] };
+
+  const chunks = relevantChunks.rows;
+
+  const contextBlock =
+    chunks.length > 0
+      ? chunks
+          .map((c, i) => {
+            const citation = c.chapter_number
+              ? `Chapter ${c.chapter_number}${c.chapter_title ? ` - ${c.chapter_title}` : ""}`
+              : `Chunk ${i + 1}`;
+            return `[${citation}]\n${c.content}`;
+          })
+          .join("\n\n---\n\n")
+      : "No relevant tender documentation was found for this query.";
+
+  const previousMessages = await db
+    .select()
+    .from(messagesTable)
+    .where(eq(messagesTable.conversationId, id))
+    .orderBy(messagesTable.createdAt);
+
+  const chatMessages: { role: "system" | "user" | "assistant"; content: string }[] = [
+    {
+      role: "system",
+      content: `You are a precise, professional tender document assistant. Answer questions strictly based on the provided tender documentation context. 
+      
+When citing information, always reference the chapter or section it comes from (e.g., "According to Chapter 3 - Technical Requirements..."). 
+If the answer cannot be found in the provided context, clearly state that the information is not available in the tender documents. 
+Do not speculate or provide information beyond what is in the documents.
+
+Relevant tender documentation context:
+---
+${contextBlock}
+---`,
+    },
+    ...previousMessages.slice(-10).map((m) => ({
+      role: m.role as "user" | "assistant",
+      content: m.content,
+    })),
+  ];
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+
+  try {
+    const stream = await openai.chat.completions.create({
+      model: "gpt-4.1",
+      messages: chatMessages,
+      stream: true,
+    });
+
+    let fullContent = "";
+
+    for await (const chunk of stream) {
+      const delta = chunk.choices[0]?.delta?.content;
+      if (delta) {
+        fullContent += delta;
+        res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
+      }
+    }
+
+    await db.insert(messagesTable).values({
+      conversationId: id,
+      role: "assistant",
+      content: fullContent,
+    });
+
+    const titleIsDefault =
+      convo.title === "New Conversation" || convo.title === "New Conversation";
+    if (titleIsDefault) {
+      const titleWords = content.trim().split(/\s+/).slice(0, 6).join(" ");
+      const newTitle = titleWords.length > 0 ? titleWords : "Conversation";
+      await db
+        .update(conversationsTable)
+        .set({ title: newTitle, updatedAt: new Date() })
+        .where(eq(conversationsTable.id, id));
+    } else {
+      await db
+        .update(conversationsTable)
+        .set({ updatedAt: new Date() })
+        .where(eq(conversationsTable.id, id));
+    }
+
+    const sources = chunks.map((c) => ({
+      chapterNumber: c.chapter_number,
+      chapterTitle: c.chapter_title,
+    }));
+
+    res.write(`data: ${JSON.stringify({ done: true, sources })}\n\n`);
+    res.end();
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Unknown error";
+    res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
+    res.end();
+  }
+});
+
+export default router;

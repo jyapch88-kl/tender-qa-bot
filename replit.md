@@ -1,8 +1,8 @@
-# Workspace
+# Tender Documentation Q&A Bot
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+A secure AI-powered tender documentation Q&A system. Respondents self-register, await admin approval, then ask questions about tender documents. The admin uploads documents and manages user access.
 
 ## Stack
 
@@ -12,9 +12,21 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **TypeScript version**: 5.9
 - **API framework**: Express 5
 - **Database**: PostgreSQL + Drizzle ORM
+- **Auth**: Clerk (session cookies, `@clerk/express` backend, `@clerk/react` frontend)
+- **AI**: OpenAI gpt-4.1 via Replit AI Integrations (RAG with PostgreSQL full-text search)
+- **File parsing**: mammoth (.docx), xlsx (.xlsx), adm-zip (.zip)
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- **API codegen**: Orval (from OpenAPI spec → React Query hooks)
+- **Build**: esbuild (API server), Vite (frontend)
+
+## Key Features
+
+- Self-registration with admin approval gate (first user auto-becomes admin)
+- Document upload (.docx, .xlsx, .zip with multiple files)
+- PostgreSQL full-text search (GIN index on document_chunks.content)
+- Streaming AI responses via SSE (gpt-4.1 chat completions)
+- Chapter/section citations in AI responses
+- Conversation history management
 
 ## Structure
 
