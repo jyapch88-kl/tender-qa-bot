@@ -282,7 +282,7 @@ export default function Admin() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg">Upload Tender Document</CardTitle>
-                <p className="text-sm text-muted-foreground">Upload .docx, .xlsx, or .zip files to build the knowledge base.</p>
+                <p className="text-sm text-muted-foreground">Upload .pdf, .docx, .xlsx, or .zip files to build the knowledge base.</p>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleUpload} className="space-y-4">
@@ -292,7 +292,7 @@ export default function Admin() {
                       <Input 
                         id="file-upload" 
                         type="file" 
-                        accept=".docx,.xlsx,.zip"
+                        accept=".pdf,.docx,.xlsx,.zip"
                         onChange={(e) => setFile(e.target.files?.[0] || null)}
                         required
                         className="cursor-pointer"

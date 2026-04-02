@@ -1,6 +1,7 @@
 import mammoth from "mammoth";
 import * as XLSX from "xlsx";
 import AdmZip from "adm-zip";
+import pdfParse from "pdf-parse/lib/pdf-parse.js";
 
 export interface ParsedChunk {
   content: string;
@@ -31,6 +32,11 @@ export async function parseDocx(buffer: Buffer): Promise<string> {
   return result.value;
 }
 
+export async function parsePdf(buffer: Buffer): Promise<string> {
+  const result = await pdfParse(buffer);
+  return result.text;
+}
+
 export function parseXlsx(buffer: Buffer): string {
   const workbook = XLSX.read(buffer, { type: "buffer" });
   const lines: string[] = [];
@@ -53,6 +59,11 @@ export async function parseUploadedFile(
   originalName: string,
 ): Promise<ParsedFile[]> {
   const ext = originalName.toLowerCase().split(".").pop();
+
+  if (ext === "pdf") {
+    const text = await parsePdf(buffer);
+    return [{ fileName: originalName, text }];
+  }
 
   if (ext === "docx") {
     const text = await parseDocx(buffer);
@@ -86,7 +97,11 @@ export async function parseUploadedFile(
     for (const entry of entries) {
       if (entry.isDirectory) continue;
       const name = entry.name.toLowerCase();
-      if (name.endsWith(".docx")) {
+      if (name.endsWith(".pdf")) {
+        const buf = entry.getData();
+        const text = await parsePdf(buf);
+        results.push({ fileName: entry.name, text });
+      } else if (name.endsWith(".docx")) {
         const buf = entry.getData();
         const text = await parseDocx(buf);
         results.push({ fileName: entry.name, text });
