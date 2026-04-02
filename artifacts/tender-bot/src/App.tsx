@@ -31,7 +31,13 @@ if (!clerkPubKey) {
 function SignInPage() {
   return (
     <div className="flex items-center justify-center min-h-screen bg-muted/30">
-      <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
+      <SignIn
+        routing="path"
+        path={`${basePath}/sign-in`}
+        signUpUrl={`${basePath}/sign-up`}
+        fallbackRedirectUrl={`${basePath || "/"}`}
+        forceRedirectUrl={undefined}
+      />
     </div>
   );
 }
@@ -39,7 +45,13 @@ function SignInPage() {
 function SignUpPage() {
   return (
     <div className="flex items-center justify-center min-h-screen bg-muted/30">
-      <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} />
+      <SignUp
+        routing="path"
+        path={`${basePath}/sign-up`}
+        signInUrl={`${basePath}/sign-in`}
+        fallbackRedirectUrl={`${basePath || "/"}`}
+        forceRedirectUrl={undefined}
+      />
     </div>
   );
 }
