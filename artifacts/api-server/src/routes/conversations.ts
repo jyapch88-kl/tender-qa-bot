@@ -124,9 +124,10 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
         dc.content,
         dc.chapter_number,
         dc.chapter_title,
-        ts_rank(to_tsvector('english', dc.content), to_tsquery('english', ${tsQuery})) AS rank
+        ts_rank(dc.search_vector, to_tsquery('english', ${tsQuery})) AS rank
       FROM document_chunks dc
-      WHERE to_tsvector('english', dc.content) @@ to_tsquery('english', ${tsQuery})
+      WHERE dc.search_vector IS NOT NULL
+        AND dc.search_vector @@ to_tsquery('english', ${tsQuery})
       ORDER BY rank DESC
       LIMIT 8
     `)

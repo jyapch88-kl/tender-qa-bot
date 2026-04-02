@@ -89,12 +89,11 @@ export default function Admin() {
     e.preventDefault();
     if (!file) return;
 
-    const formData = new FormData();
-    formData.append('file', file);
-    if (chapterNum) formData.append('chapterNumber', chapterNum);
-    if (chapterTitle) formData.append('chapterTitle', chapterTitle);
-
-    uploadDoc.mutate({ data: formData as any }, {
+    uploadDoc.mutate({ data: {
+      file,
+      ...(chapterNum ? { chapterNumber: chapterNum } : {}),
+      ...(chapterTitle ? { chapterTitle } : {}),
+    } }, {
       onSuccess: (result) => {
         queryClient.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetAdminStatsQueryKey() });
@@ -104,8 +103,8 @@ export default function Admin() {
         (document.getElementById("file-upload") as HTMLInputElement).value = "";
         toast({ title: "Upload complete", description: result.message });
       },
-      onError: (err: any) => {
-        toast({ title: "Upload failed", description: err?.response?.data?.error || "An error occurred", variant: "destructive" });
+      onError: (err: Error) => {
+        toast({ title: "Upload failed", description: err?.message || "An error occurred", variant: "destructive" });
       }
     });
   };
@@ -182,7 +181,7 @@ export default function Admin() {
           <TabsContent value="users" className="mt-6 space-y-4">
             <div className="flex justify-between items-center bg-card p-4 rounded-lg border">
               <h2 className="text-lg font-semibold">Access Management</h2>
-              <Select value={userFilter} onValueChange={(val: any) => setUserFilter(val)}>
+              <Select value={userFilter} onValueChange={(val: string) => setUserFilter(val as ListUsersStatus | "all")}>
                 <SelectTrigger className="w-[180px]" data-testid="select-user-filter">
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
@@ -221,7 +220,7 @@ export default function Admin() {
                         <TableCell>
                           <Select 
                             value={user.role} 
-                            onValueChange={(val: any) => handleUpdateRole(user.id, val)}
+                            onValueChange={(val: string) => handleUpdateRole(user.id, val as "admin" | "respondent")}
                           >
                             <SelectTrigger className="w-[130px] h-8 text-xs">
                               <SelectValue />

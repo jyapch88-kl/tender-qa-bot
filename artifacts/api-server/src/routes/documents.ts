@@ -2,14 +2,14 @@ import { Router } from "express";
 import multer from "multer";
 import { db } from "@workspace/db";
 import { tenderDocumentsTable, documentChunksTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
-import { requireAdmin, requireApproved } from "../middlewares/requireAuth";
+import { eq, sql } from "drizzle-orm";
+import { requireAdmin } from "../middlewares/requireAuth";
 import { parseUploadedFile, createChunks } from "../lib/fileParser";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
-router.get("/documents", requireApproved, async (_req, res): Promise<void> => {
+router.get("/documents", requireAdmin, async (_req, res): Promise<void> => {
   const docs = await db
     .select()
     .from(tenderDocumentsTable)
@@ -57,15 +57,19 @@ router.post(
           .returning();
 
         if (chunks.length > 0) {
-          await db.insert(documentChunksTable).values(
-            chunks.map((c) => ({
-              documentId: doc.id,
-              chunkIndex: c.chunkIndex,
-              content: c.content,
-              chapterNumber: chapterNumber ?? null,
-              chapterTitle: chapterTitle ?? null,
-            })),
-          );
+          for (const c of chunks) {
+            await db.execute(sql`
+              INSERT INTO document_chunks (document_id, chunk_index, content, chapter_number, chapter_title, search_vector)
+              VALUES (
+                ${doc.id},
+                ${c.chunkIndex},
+                ${c.content},
+                ${chapterNumber ?? null},
+                ${chapterTitle ?? null},
+                to_tsvector('english', ${c.content})
+              )
+            `);
+          }
         }
 
         insertedDocs.push({ id: doc.id, fileName, chunkCount: chunks.length });
