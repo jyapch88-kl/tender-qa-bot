@@ -120,7 +120,7 @@ paths:
     delete:
       operationId: deleteUser
       tags: [admin]
-      summary: Delete user (admin only)
+      summary: Revoke user access (admin only). Sets user status to revoked without deleting the record.
       parameters:
         - name: id
           in: path
@@ -129,7 +129,7 @@ paths:
             type: integer
       responses:
         "204":
-          description: Deleted
+          description: User revoked
         "404":
           description: Not found
           content:

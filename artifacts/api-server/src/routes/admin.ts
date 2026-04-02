@@ -67,10 +67,15 @@ router.patch("/admin/users/:id", requireAdmin, async (req, res): Promise<void> =
 
 router.delete("/admin/users/:id", requireAdmin, async (req, res): Promise<void> => {
   const id = parseInt(req.params["id"] as string, 10);
-  await db
+  const [updated] = await db
     .update(userAccessTable)
     .set({ status: "revoked", updatedAt: new Date() })
-    .where(eq(userAccessTable.id, id));
+    .where(eq(userAccessTable.id, id))
+    .returning();
+  if (!updated) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
   res.status(204).end();
 });
 
