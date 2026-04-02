@@ -7,10 +7,12 @@ import {
   Settings, 
   LogOut, 
   Menu,
-  X
+  X,
+  Upload
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
+import { UploadDocumentDialog } from "@/components/upload-document-dialog";
 
 export default function ChatLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -18,6 +20,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   const { user: clerkUser } = useUser();
   const { data: user } = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
   const [isMobileOpen, setIsMobileOpen] = React.useState(false);
+  const [uploadOpen, setUploadOpen] = React.useState(false);
 
   const isAdmin = user?.role === "admin";
 
@@ -64,17 +67,28 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
           </Link>
           
           {isAdmin && (
-            <Link href="/admin">
-              <Button 
-                variant={location === "/admin" ? "secondary" : "ghost"} 
-                className={`w-full justify-start ${location === "/admin" ? "bg-sidebar-accent text-sidebar-accent-foreground hover:bg-sidebar-accent" : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"}`}
-                onClick={closeMobileMenu}
-                data-testid="nav-admin"
+            <>
+              <Button
+                variant="ghost"
+                className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                onClick={() => { closeMobileMenu(); setUploadOpen(true); }}
+                data-testid="nav-upload"
               >
-                <Settings className="h-4 w-4 mr-3" />
-                Administration
+                <Upload className="h-4 w-4 mr-3" />
+                Upload Documents
               </Button>
-            </Link>
+              <Link href="/admin">
+                <Button 
+                  variant={location === "/admin" ? "secondary" : "ghost"} 
+                  className={`w-full justify-start ${location === "/admin" ? "bg-sidebar-accent text-sidebar-accent-foreground hover:bg-sidebar-accent" : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"}`}
+                  onClick={closeMobileMenu}
+                  data-testid="nav-admin"
+                >
+                  <Settings className="h-4 w-4 mr-3" />
+                  Administration
+                </Button>
+              </Link>
+            </>
           )}
         </nav>
 
@@ -115,6 +129,10 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
           className="fixed inset-0 bg-black/50 z-30 md:hidden"
           onClick={closeMobileMenu}
         />
+      )}
+
+      {isAdmin && (
+        <UploadDocumentDialog open={uploadOpen} onOpenChange={setUploadOpen} />
       )}
     </div>
   );
