@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ClerkProvider, SignIn, SignUp, Show, useClerk, useUser } from "@clerk/react";
+import { ClerkProvider, SignIn, SignUp, useClerk, useUser } from "@clerk/react";
 import { Switch, Route, useLocation, Router as WouterRouter } from "wouter";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
@@ -27,6 +27,12 @@ function stripBase(path: string): string {
 if (!clerkPubKey) {
   throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY in .env file");
 }
+
+const Spinner = () => (
+  <div className="flex items-center justify-center min-h-screen">
+    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+  </div>
+);
 
 function SignInPage() {
   return (
@@ -80,62 +86,54 @@ function ClerkQueryClientCacheInvalidator() {
 
 function AuthGuard({ children, requireRole }: { children: React.ReactNode, requireRole?: "admin" }) {
   const [, setLocation] = useLocation();
-  const { isSignedIn } = useUser();
+  const { isLoaded, isSignedIn } = useUser();
   const { data: user, isLoading } = useGetMe({ query: { queryKey: getGetMeQueryKey(), enabled: !!isSignedIn } });
 
   useEffect(() => {
+    if (!isLoaded) return;
+    if (!isSignedIn) { setLocation("/"); return; }
     if (!isLoading && user) {
       if (user.status === "pending") {
         setLocation("/pending");
       } else if (user.status === "revoked") {
-        setLocation("/"); // Access revoked
+        setLocation("/");
       } else if (requireRole && user.role !== requireRole) {
-        setLocation("/chat"); // Unauthorized for admin
+        setLocation("/chat");
       }
     }
-  }, [user, isLoading, setLocation, requireRole]);
+  }, [isLoaded, isSignedIn, user, isLoading, setLocation, requireRole]);
 
-  if (isLoading) {
-    return <div className="flex items-center justify-center min-h-screen"><div className="animate-pulse">Loading access...</div></div>;
-  }
+  if (!isLoaded || isLoading) return <Spinner />;
 
   if (user?.status === "approved" && (!requireRole || user.role === requireRole)) {
     return <>{children}</>;
   }
 
-  return null;
+  return <Spinner />;
 }
 
 function HomeRedirect() {
-  const [, setLocation] = useLocation();
-  const { isSignedIn } = useUser();
+  const { isLoaded, isSignedIn } = useUser();
   const { data: user, isLoading } = useGetMe({
-    query: { 
+    query: {
       queryKey: getGetMeQueryKey(),
       enabled: !!isSignedIn
     }
   });
 
-  return (
-    <>
-      <Show when="signed-in">
-        {isLoading ? (
-          <div className="flex items-center justify-center min-h-screen"><div className="animate-pulse">Loading access...</div></div>
-        ) : user?.status === "approved" ? (
-          <ChatLayout>
-            <Chat />
-          </ChatLayout>
-        ) : user?.status === "pending" ? (
-          <Pending />
-        ) : (
-          <div className="flex items-center justify-center min-h-screen">Access Revoked</div>
-        )}
-      </Show>
-      <Show when="signed-out">
-        <Home />
-      </Show>
-    </>
-  );
+  if (!isLoaded) return <Spinner />;
+
+  if (!isSignedIn) return <Home />;
+
+  if (isLoading) return <Spinner />;
+
+  if (user?.status === "approved") {
+    return <ChatLayout><Chat /></ChatLayout>;
+  }
+  if (user?.status === "pending") {
+    return <Pending />;
+  }
+  return <div className="flex items-center justify-center min-h-screen">Access Revoked</div>;
 }
 
 function RedirectTo({ to }: { to: string }) {
@@ -162,28 +160,18 @@ function AppRoutes() {
             <Route path="/sign-up/*?" component={SignUpPage} />
             <Route path="/pending" component={Pending} />
             <Route path="/chat">
-              <Show when="signed-in">
-                <AuthGuard>
-                  <ChatLayout>
-                    <Chat />
-                  </ChatLayout>
-                </AuthGuard>
-              </Show>
-              <Show when="signed-out">
-                <RedirectTo to="/" />
-              </Show>
+              <AuthGuard>
+                <ChatLayout>
+                  <Chat />
+                </ChatLayout>
+              </AuthGuard>
             </Route>
             <Route path="/admin">
-              <Show when="signed-in">
-                <AuthGuard requireRole="admin">
-                  <ChatLayout>
-                    <Admin />
-                  </ChatLayout>
-                </AuthGuard>
-              </Show>
-              <Show when="signed-out">
-                <RedirectTo to="/" />
-              </Show>
+              <AuthGuard requireRole="admin">
+                <ChatLayout>
+                  <Admin />
+                </ChatLayout>
+              </AuthGuard>
             </Route>
             <Route component={NotFound} />
           </Switch>
