@@ -148,8 +148,14 @@ function AppRoutes() {
     <ClerkProvider
       publishableKey={clerkPubKey}
       proxyUrl={clerkProxyUrl}
-      routerPush={(to) => setLocation(stripBase(to))}
-      routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
+      routerPush={(to) => {
+        if (/^https?:\/\//.test(to)) { window.location.href = to; }
+        else { setLocation(stripBase(to)); }
+      }}
+      routerReplace={(to) => {
+        if (/^https?:\/\//.test(to)) { window.location.replace(to); }
+        else { setLocation(stripBase(to), { replace: true }); }
+      }}
     >
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
