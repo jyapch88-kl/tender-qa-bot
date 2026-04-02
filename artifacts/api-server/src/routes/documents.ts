@@ -40,7 +40,7 @@ router.post(
         return;
       }
 
-      const insertedDocs: { id: number; fileName: string; chunkCount: number }[] = [];
+      const insertedDocs: typeof tenderDocumentsTable.$inferSelect[] = [];
 
       for (const { fileName, text } of parsed) {
         const chunks = createChunks(text);
@@ -72,12 +72,13 @@ router.post(
           }
         }
 
-        insertedDocs.push({ id: doc.id, fileName, chunkCount: chunks.length });
+        insertedDocs.push(doc);
       }
 
       res.status(201).json({
         filesProcessed: insertedDocs.length,
         documents: insertedDocs,
+        message: `${insertedDocs.length} file(s) processed successfully`,
       });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Unknown error";

@@ -6,7 +6,8 @@ import {
   useCreateConversation,
   useGetConversation,
   getGetConversationQueryKey,
-  useDeleteConversation
+  useDeleteConversation,
+  type ConversationWithMessages,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -99,16 +100,19 @@ export default function Chat() {
     setStreamedContent("");
 
     // Optimistically update UI to show user message
-    queryClient.setQueryData(getGetConversationQueryKey(activeId), (old: any) => {
-      if (!old) return old;
-      return {
-        ...old,
-        messages: [
-          ...old.messages,
-          { id: Date.now(), role: "user", content: question, createdAt: new Date().toISOString() }
-        ]
-      };
-    });
+    queryClient.setQueryData(
+      getGetConversationQueryKey(activeId),
+      (old: ConversationWithMessages | undefined): ConversationWithMessages | undefined => {
+        if (!old) return old;
+        return {
+          ...old,
+          messages: [
+            ...old.messages,
+            { id: Date.now(), role: "user" as const, content: question, createdAt: new Date().toISOString(), conversationId: activeId }
+          ]
+        };
+      }
+    );
 
     try {
       const response = await fetch(`/api/conversations/${activeId}/messages`, {

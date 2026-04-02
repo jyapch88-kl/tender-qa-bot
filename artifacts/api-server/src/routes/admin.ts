@@ -23,6 +23,11 @@ router.get("/admin/users", requireAdmin, async (req, res): Promise<void> => {
   res.json(users);
 });
 
+const VALID_STATUSES = ["pending", "approved", "revoked"] as const;
+const VALID_ROLES = ["respondent", "admin"] as const;
+type UserStatus = typeof VALID_STATUSES[number];
+type UserRole = typeof VALID_ROLES[number];
+
 router.patch("/admin/users/:id", requireAdmin, async (req, res): Promise<void> => {
   const id = parseInt(req.params["id"] as string, 10);
   const { status, role } = req.body as { status?: string; role?: string };
@@ -32,9 +37,19 @@ router.patch("/admin/users/:id", requireAdmin, async (req, res): Promise<void> =
     return;
   }
 
-  const updates: Record<string, string> = {};
-  if (status) updates.status = status;
-  if (role) updates.role = role;
+  if (status && !(VALID_STATUSES as readonly string[]).includes(status)) {
+    res.status(400).json({ error: `Invalid status. Must be one of: ${VALID_STATUSES.join(", ")}` });
+    return;
+  }
+
+  if (role && !(VALID_ROLES as readonly string[]).includes(role)) {
+    res.status(400).json({ error: `Invalid role. Must be one of: ${VALID_ROLES.join(", ")}` });
+    return;
+  }
+
+  const updates: Partial<{ status: UserStatus; role: UserRole }> = {};
+  if (status) updates.status = status as UserStatus;
+  if (role) updates.role = role as UserRole;
 
   const [updated] = await db
     .update(userAccessTable)
