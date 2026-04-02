@@ -163,9 +163,9 @@ export default function Chat() {
   };
 
   return (
-    <div className="flex h-full w-full bg-background">
+    <div className="flex flex-1 w-full overflow-hidden bg-background">
       {/* Sidebar - History */}
-      <div className="w-80 border-r flex flex-col bg-muted/10 hidden md:flex">
+      <div className="w-80 shrink-0 border-r flex flex-col bg-muted/10 hidden md:flex">
         <div className="p-4 border-b">
           <Button onClick={handleNewChat} className="w-full" disabled={createConv.isPending} data-testid="btn-new-chat">
             <Plus className="h-4 w-4 mr-2" />
@@ -216,7 +216,7 @@ export default function Chat() {
       </div>
 
       {/* Main Chat Area */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {activeId ? (
           <>
             <div className="border-b px-6 py-4 flex items-center justify-between bg-card shrink-0">
