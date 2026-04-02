@@ -76,7 +76,7 @@ export const UpdateUserResponse = zod.object({
 });
 
 /**
- * @summary Delete user (admin only)
+ * @summary Revoke user access (admin only). Sets user status to revoked without deleting the record.
  */
 export const DeleteUserParams = zod.object({
   id: zod.coerce.number(),
@@ -92,6 +92,124 @@ export const GetAdminStatsResponse = zod.object({
   totalDocuments: zod.number(),
   totalChunks: zod.number(),
   totalConversations: zod.number(),
+});
+
+/**
+ * @summary Get usage and engagement metrics over time (admin only)
+ */
+export const getUsageOverTimeQueryDaysDefault = 30;
+
+export const GetUsageOverTimeQueryParams = zod.object({
+  days: zod
+    .union([zod.literal(7), zod.literal(30), zod.literal(90)])
+    .default(getUsageOverTimeQueryDaysDefault),
+});
+
+export const GetUsageOverTimeResponse = zod.object({
+  questionsPerDay: zod.array(
+    zod.object({
+      date: zod.string(),
+      count: zod.number(),
+    }),
+  ),
+  activeUsersPerDay: zod.array(
+    zod.object({
+      date: zod.string(),
+      count: zod.number(),
+    }),
+  ),
+  conversationsPerDay: zod.array(
+    zod.object({
+      date: zod.string(),
+      count: zod.number(),
+    }),
+  ),
+  avgQuestionsPerConversation: zod.number(),
+});
+
+/**
+ * @summary Get most active users (admin only)
+ */
+export const getTopUsersQueryDaysDefault = 30;
+
+export const GetTopUsersQueryParams = zod.object({
+  days: zod
+    .union([zod.literal(7), zod.literal(30), zod.literal(90)])
+    .default(getTopUsersQueryDaysDefault),
+});
+
+export const GetTopUsersResponseItem = zod.object({
+  userId: zod.number(),
+  email: zod.string(),
+  firstName: zod.string().nullish(),
+  lastName: zod.string().nullish(),
+  questionCount: zod.number(),
+});
+export const GetTopUsersResponse = zod.array(GetTopUsersResponseItem);
+
+/**
+ * @summary Get most referenced documents (admin only)
+ */
+export const getTopDocumentsQueryDaysDefault = 30;
+
+export const GetTopDocumentsQueryParams = zod.object({
+  days: zod
+    .union([zod.literal(7), zod.literal(30), zod.literal(90)])
+    .default(getTopDocumentsQueryDaysDefault),
+});
+
+export const GetTopDocumentsResponseItem = zod.object({
+  documentId: zod.number(),
+  title: zod.string(),
+  fileName: zod.string(),
+  chapterNumber: zod.string().nullish(),
+  chapterTitle: zod.string().nullish(),
+  referenceCount: zod.number(),
+});
+export const GetTopDocumentsResponse = zod.array(GetTopDocumentsResponseItem);
+
+/**
+ * @summary Get documents breakdown by file type (admin only)
+ */
+export const getDocumentsByTypeQueryDaysDefault = 30;
+
+export const GetDocumentsByTypeQueryParams = zod.object({
+  days: zod
+    .union([zod.literal(7), zod.literal(30), zod.literal(90)])
+    .default(getDocumentsByTypeQueryDaysDefault),
+});
+
+export const GetDocumentsByTypeResponseItem = zod.object({
+  fileType: zod.string(),
+  count: zod.number(),
+});
+export const GetDocumentsByTypeResponse = zod.array(
+  GetDocumentsByTypeResponseItem,
+);
+
+/**
+ * @summary Get AI performance metrics (admin only)
+ */
+export const getAiPerformanceQueryDaysDefault = 30;
+
+export const GetAiPerformanceQueryParams = zod.object({
+  days: zod
+    .union([zod.literal(7), zod.literal(30), zod.literal(90)])
+    .default(getAiPerformanceQueryDaysDefault),
+});
+
+export const GetAiPerformanceResponse = zod.object({
+  avgResponseTimeMs: zod.number(),
+  tokensPerDay: zod.array(
+    zod.object({
+      date: zod.string(),
+      promptTokens: zod.number(),
+      completionTokens: zod.number(),
+      totalTokens: zod.number(),
+    }),
+  ),
+  noContextCount: zod.number(),
+  totalQueries: zod.number(),
 });
 
 /**

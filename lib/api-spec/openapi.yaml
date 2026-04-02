@@ -150,6 +150,117 @@ paths:
               schema:
                 $ref: "#/components/schemas/AdminStats"
 
+  /admin/metrics/usage-over-time:
+    get:
+      operationId: getUsageOverTime
+      tags: [admin]
+      summary: Get usage and engagement metrics over time (admin only)
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum: [7, 30, 90]
+            default: 30
+      responses:
+        "200":
+          description: Usage over time data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageOverTime"
+
+  /admin/metrics/top-users:
+    get:
+      operationId: getTopUsers
+      tags: [admin]
+      summary: Get most active users (admin only)
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum: [7, 30, 90]
+            default: 30
+      responses:
+        "200":
+          description: Top users by question count
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TopUser"
+
+  /admin/metrics/top-documents:
+    get:
+      operationId: getTopDocuments
+      tags: [admin]
+      summary: Get most referenced documents (admin only)
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum: [7, 30, 90]
+            default: 30
+      responses:
+        "200":
+          description: Top documents by reference count
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TopDocument"
+
+  /admin/metrics/documents-by-type:
+    get:
+      operationId: getDocumentsByType
+      tags: [admin]
+      summary: Get documents breakdown by file type (admin only)
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum: [7, 30, 90]
+            default: 30
+      responses:
+        "200":
+          description: Document counts by file type
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DocumentsByType"
+
+  /admin/metrics/ai-performance:
+    get:
+      operationId: getAiPerformance
+      tags: [admin]
+      summary: Get AI performance metrics (admin only)
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum: [7, 30, 90]
+            default: 30
+      responses:
+        "200":
+          description: AI performance data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiPerformance"
+
   /documents:
     get:
       operationId: listDocuments
@@ -535,3 +646,123 @@ components:
           type: string
       required:
         - content
+
+    TimeSeriesPoint:
+      type: object
+      properties:
+        date:
+          type: string
+        count:
+          type: integer
+      required:
+        - date
+        - count
+
+    UsageOverTime:
+      type: object
+      properties:
+        questionsPerDay:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeSeriesPoint"
+        activeUsersPerDay:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeSeriesPoint"
+        conversationsPerDay:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeSeriesPoint"
+        avgQuestionsPerConversation:
+          type: number
+      required:
+        - questionsPerDay
+        - activeUsersPerDay
+        - conversationsPerDay
+        - avgQuestionsPerConversation
+
+    TopUser:
+      type: object
+      properties:
+        userId:
+          type: integer
+        email:
+          type: string
+        firstName:
+          type: ["string", "null"]
+        lastName:
+          type: ["string", "null"]
+        questionCount:
+          type: integer
+      required:
+        - userId
+        - email
+        - questionCount
+
+    TopDocument:
+      type: object
+      properties:
+        documentId:
+          type: integer
+        title:
+          type: string
+        fileName:
+          type: string
+        chapterNumber:
+          type: ["string", "null"]
+        chapterTitle:
+          type: ["string", "null"]
+        referenceCount:
+          type: integer
+      required:
+        - documentId
+        - title
+        - fileName
+        - referenceCount
+
+    DocumentsByType:
+      type: object
+      properties:
+        fileType:
+          type: string
+        count:
+          type: integer
+      required:
+        - fileType
+        - count
+
+    TokenUsagePoint:
+      type: object
+      properties:
+        date:
+          type: string
+        promptTokens:
+          type: integer
+        completionTokens:
+          type: integer
+        totalTokens:
+          type: integer
+      required:
+        - date
+        - promptTokens
+        - completionTokens
+        - totalTokens
+
+    AiPerformance:
+      type: object
+      properties:
+        avgResponseTimeMs:
+          type: number
+        tokensPerDay:
+          type: array
+          items:
+            $ref: "#/components/schemas/TokenUsagePoint"
+        noContextCount:
+          type: integer
+        totalQueries:
+          type: integer
+      required:
+        - avgResponseTimeMs
+        - tokensPerDay
+        - noContextCount
+        - totalQueries

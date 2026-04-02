@@ -3,3 +3,4 @@ export * from "./tenderDocuments";
 export * from "./documentChunks";
 export * from "./conversations";
 export * from "./messages";
+export * from "./queryLogs";

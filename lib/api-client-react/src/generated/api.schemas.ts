@@ -139,6 +139,58 @@ export interface SendMessageBody {
   content: string;
 }
 
+export interface TimeSeriesPoint {
+  date: string;
+  count: number;
+}
+
+export interface UsageOverTime {
+  questionsPerDay: TimeSeriesPoint[];
+  activeUsersPerDay: TimeSeriesPoint[];
+  conversationsPerDay: TimeSeriesPoint[];
+  avgQuestionsPerConversation: number;
+}
+
+export interface TopUser {
+  userId: number;
+  email: string;
+  /** @nullable */
+  firstName?: string | null;
+  /** @nullable */
+  lastName?: string | null;
+  questionCount: number;
+}
+
+export interface TopDocument {
+  documentId: number;
+  title: string;
+  fileName: string;
+  /** @nullable */
+  chapterNumber?: string | null;
+  /** @nullable */
+  chapterTitle?: string | null;
+  referenceCount: number;
+}
+
+export interface DocumentsByType {
+  fileType: string;
+  count: number;
+}
+
+export interface TokenUsagePoint {
+  date: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
+export interface AiPerformance {
+  avgResponseTimeMs: number;
+  tokensPerDay: TokenUsagePoint[];
+  noContextCount: number;
+  totalQueries: number;
+}
+
 export type ListUsersParams = {
   status?: ListUsersStatus;
 };
@@ -150,4 +202,69 @@ export const ListUsersStatus = {
   pending: "pending",
   approved: "approved",
   revoked: "revoked",
+} as const;
+
+export type GetUsageOverTimeParams = {
+  days?: GetUsageOverTimeDays;
+};
+
+export type GetUsageOverTimeDays =
+  (typeof GetUsageOverTimeDays)[keyof typeof GetUsageOverTimeDays];
+
+export const GetUsageOverTimeDays = {
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
+} as const;
+
+export type GetTopUsersParams = {
+  days?: GetTopUsersDays;
+};
+
+export type GetTopUsersDays =
+  (typeof GetTopUsersDays)[keyof typeof GetTopUsersDays];
+
+export const GetTopUsersDays = {
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
+} as const;
+
+export type GetTopDocumentsParams = {
+  days?: GetTopDocumentsDays;
+};
+
+export type GetTopDocumentsDays =
+  (typeof GetTopDocumentsDays)[keyof typeof GetTopDocumentsDays];
+
+export const GetTopDocumentsDays = {
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
+} as const;
+
+export type GetDocumentsByTypeParams = {
+  days?: GetDocumentsByTypeDays;
+};
+
+export type GetDocumentsByTypeDays =
+  (typeof GetDocumentsByTypeDays)[keyof typeof GetDocumentsByTypeDays];
+
+export const GetDocumentsByTypeDays = {
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
+} as const;
+
+export type GetAiPerformanceParams = {
+  days?: GetAiPerformanceDays;
+};
+
+export type GetAiPerformanceDays =
+  (typeof GetAiPerformanceDays)[keyof typeof GetAiPerformanceDays];
+
+export const GetAiPerformanceDays = {
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
 } as const;

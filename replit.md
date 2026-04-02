@@ -27,6 +27,7 @@ A secure AI-powered tender documentation Q&A system. Respondents self-register, 
 - Streaming AI responses via SSE (gpt-4.1 chat completions)
 - Chapter/section citations in AI responses
 - Conversation history management
+- Analytics & Metrics Dashboard (admin) — usage trends, AI performance, document reference rankings, top users
 
 ## Structure
 

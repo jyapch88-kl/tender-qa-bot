@@ -18,17 +18,27 @@ import type {
 
 import type {
   AdminStats,
+  AiPerformance,
   Conversation,
   ConversationWithMessages,
   CreateConversationBody,
+  DocumentsByType,
   ErrorResponse,
+  GetAiPerformanceParams,
+  GetDocumentsByTypeParams,
+  GetTopDocumentsParams,
+  GetTopUsersParams,
+  GetUsageOverTimeParams,
   HealthStatus,
   ListUsersParams,
   SendMessageBody,
   TenderDocument,
+  TopDocument,
+  TopUser,
   UpdateUserBody,
   UploadDocumentBody,
   UploadDocumentResult,
+  UsageOverTime,
   UserAccess,
 } from "./api.schemas";
 
@@ -363,7 +373,7 @@ export const useUpdateUser = <
 };
 
 /**
- * @summary Delete user (admin only)
+ * @summary Revoke user access (admin only). Sets user status to revoked without deleting the record.
  */
 export const getDeleteUserUrl = (id: number) => {
   return `/api/admin/users/${id}`;
@@ -424,7 +434,7 @@ export type DeleteUserMutationResult = NonNullable<
 export type DeleteUserMutationError = ErrorType<ErrorResponse>;
 
 /**
- * @summary Delete user (admin only)
+ * @summary Revoke user access (admin only). Sets user status to revoked without deleting the record.
  */
 export const useDeleteUser = <
   TError = ErrorType<ErrorResponse>,
@@ -513,6 +523,497 @@ export function useGetAdminStats<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetAdminStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get usage and engagement metrics over time (admin only)
+ */
+export const getGetUsageOverTimeUrl = (params?: GetUsageOverTimeParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/metrics/usage-over-time?${stringifiedParams}`
+    : `/api/admin/metrics/usage-over-time`;
+};
+
+export const getUsageOverTime = async (
+  params?: GetUsageOverTimeParams,
+  options?: RequestInit,
+): Promise<UsageOverTime> => {
+  return customFetch<UsageOverTime>(getGetUsageOverTimeUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetUsageOverTimeQueryKey = (
+  params?: GetUsageOverTimeParams,
+) => {
+  return [
+    `/api/admin/metrics/usage-over-time`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetUsageOverTimeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getUsageOverTime>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetUsageOverTimeParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getUsageOverTime>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetUsageOverTimeQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getUsageOverTime>>
+  > = ({ signal }) => getUsageOverTime(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getUsageOverTime>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetUsageOverTimeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getUsageOverTime>>
+>;
+export type GetUsageOverTimeQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get usage and engagement metrics over time (admin only)
+ */
+
+export function useGetUsageOverTime<
+  TData = Awaited<ReturnType<typeof getUsageOverTime>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetUsageOverTimeParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getUsageOverTime>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetUsageOverTimeQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get most active users (admin only)
+ */
+export const getGetTopUsersUrl = (params?: GetTopUsersParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/metrics/top-users?${stringifiedParams}`
+    : `/api/admin/metrics/top-users`;
+};
+
+export const getTopUsers = async (
+  params?: GetTopUsersParams,
+  options?: RequestInit,
+): Promise<TopUser[]> => {
+  return customFetch<TopUser[]>(getGetTopUsersUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTopUsersQueryKey = (params?: GetTopUsersParams) => {
+  return [`/api/admin/metrics/top-users`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetTopUsersQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTopUsers>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTopUsersParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTopUsers>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTopUsersQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTopUsers>>> = ({
+    signal,
+  }) => getTopUsers(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTopUsers>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTopUsersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTopUsers>>
+>;
+export type GetTopUsersQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get most active users (admin only)
+ */
+
+export function useGetTopUsers<
+  TData = Awaited<ReturnType<typeof getTopUsers>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTopUsersParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTopUsers>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTopUsersQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get most referenced documents (admin only)
+ */
+export const getGetTopDocumentsUrl = (params?: GetTopDocumentsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/metrics/top-documents?${stringifiedParams}`
+    : `/api/admin/metrics/top-documents`;
+};
+
+export const getTopDocuments = async (
+  params?: GetTopDocumentsParams,
+  options?: RequestInit,
+): Promise<TopDocument[]> => {
+  return customFetch<TopDocument[]>(getGetTopDocumentsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTopDocumentsQueryKey = (params?: GetTopDocumentsParams) => {
+  return [
+    `/api/admin/metrics/top-documents`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetTopDocumentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTopDocuments>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTopDocumentsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTopDocuments>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTopDocumentsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTopDocuments>>> = ({
+    signal,
+  }) => getTopDocuments(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTopDocuments>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTopDocumentsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTopDocuments>>
+>;
+export type GetTopDocumentsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get most referenced documents (admin only)
+ */
+
+export function useGetTopDocuments<
+  TData = Awaited<ReturnType<typeof getTopDocuments>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTopDocumentsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTopDocuments>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTopDocumentsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get documents breakdown by file type (admin only)
+ */
+export const getGetDocumentsByTypeUrl = (params?: GetDocumentsByTypeParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/metrics/documents-by-type?${stringifiedParams}`
+    : `/api/admin/metrics/documents-by-type`;
+};
+
+export const getDocumentsByType = async (
+  params?: GetDocumentsByTypeParams,
+  options?: RequestInit,
+): Promise<DocumentsByType[]> => {
+  return customFetch<DocumentsByType[]>(getGetDocumentsByTypeUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDocumentsByTypeQueryKey = (
+  params?: GetDocumentsByTypeParams,
+) => {
+  return [
+    `/api/admin/metrics/documents-by-type`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetDocumentsByTypeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDocumentsByType>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetDocumentsByTypeParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDocumentsByType>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetDocumentsByTypeQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDocumentsByType>>
+  > = ({ signal }) => getDocumentsByType(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDocumentsByType>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDocumentsByTypeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDocumentsByType>>
+>;
+export type GetDocumentsByTypeQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get documents breakdown by file type (admin only)
+ */
+
+export function useGetDocumentsByType<
+  TData = Awaited<ReturnType<typeof getDocumentsByType>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetDocumentsByTypeParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDocumentsByType>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDocumentsByTypeQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get AI performance metrics (admin only)
+ */
+export const getGetAiPerformanceUrl = (params?: GetAiPerformanceParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/metrics/ai-performance?${stringifiedParams}`
+    : `/api/admin/metrics/ai-performance`;
+};
+
+export const getAiPerformance = async (
+  params?: GetAiPerformanceParams,
+  options?: RequestInit,
+): Promise<AiPerformance> => {
+  return customFetch<AiPerformance>(getGetAiPerformanceUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAiPerformanceQueryKey = (
+  params?: GetAiPerformanceParams,
+) => {
+  return [
+    `/api/admin/metrics/ai-performance`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetAiPerformanceQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAiPerformance>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetAiPerformanceParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAiPerformance>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAiPerformanceQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAiPerformance>>
+  > = ({ signal }) => getAiPerformance(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAiPerformance>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAiPerformanceQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAiPerformance>>
+>;
+export type GetAiPerformanceQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get AI performance metrics (admin only)
+ */
+
+export function useGetAiPerformance<
+  TData = Awaited<ReturnType<typeof getAiPerformance>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetAiPerformanceParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAiPerformance>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAiPerformanceQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

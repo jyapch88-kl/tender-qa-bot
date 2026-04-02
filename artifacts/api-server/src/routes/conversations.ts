@@ -5,6 +5,7 @@ import {
   messagesTable,
   documentChunksTable,
   tenderDocumentsTable,
+  queryLogsTable,
 } from "@workspace/db/schema";
 import { eq, sql, desc } from "drizzle-orm";
 import { requireApproved } from "../middlewares/requireAuth";
@@ -183,13 +184,17 @@ ${contextBlock}
   res.setHeader("X-Accel-Buffering", "no");
 
   try {
+    const startTime = Date.now();
+
     const stream = await openai.chat.completions.create({
       model: "gpt-4.1",
       messages: chatMessages,
       stream: true,
+      stream_options: { include_usage: true },
     });
 
     let fullContent = "";
+    let tokenUsage: { prompt: number; completion: number; total: number } | null = null;
 
     for await (const chunk of stream) {
       const delta = chunk.choices[0]?.delta?.content;
@@ -197,13 +202,36 @@ ${contextBlock}
         fullContent += delta;
         res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
       }
+      if (chunk.usage) {
+        tokenUsage = {
+          prompt: chunk.usage.prompt_tokens,
+          completion: chunk.usage.completion_tokens,
+          total: chunk.usage.total_tokens,
+        };
+      }
     }
 
-    await db.insert(messagesTable).values({
+    const responseTimeMs = Date.now() - startTime;
+
+    const [assistantMsg] = await db.insert(messagesTable).values({
       conversationId: id,
       role: "assistant",
       content: fullContent,
-    });
+      tokenUsage,
+      responseTimeMs,
+    }).returning({ id: messagesTable.id });
+
+    if (relevantChunks.length > 0 && assistantMsg) {
+      await db.insert(queryLogsTable).values(
+        relevantChunks.map((c, i) => ({
+          conversationId: id,
+          messageId: assistantMsg.id,
+          chunkId: c.id,
+          rankScore: c.rank,
+          rankPosition: i + 1,
+        }))
+      );
+    }
 
     const titleIsDefault = convo.title === "New Conversation";
     if (titleIsDefault) {

@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, FileText, CheckCircle, Clock, XCircle, Trash2, Upload, Database } from "lucide-react";
+import AnalyticsDashboard from "@/components/analytics-dashboard";
 
 export default function Admin() {
   const { toast } = useToast();
@@ -173,9 +174,10 @@ export default function Admin() {
         </div>
 
         <Tabs defaultValue="users" className="w-full">
-          <TabsList className="grid w-full max-w-md grid-cols-2">
+          <TabsList className="grid w-full max-w-lg grid-cols-3">
             <TabsTrigger value="users" data-testid="tab-users">User Access</TabsTrigger>
             <TabsTrigger value="documents" data-testid="tab-documents">Knowledge Base</TabsTrigger>
+            <TabsTrigger value="analytics" data-testid="tab-analytics">Analytics</TabsTrigger>
           </TabsList>
           
           <TabsContent value="users" className="mt-6 space-y-4">
@@ -371,6 +373,10 @@ export default function Admin() {
                 </TableBody>
               </Table>
             </div>
+          </TabsContent>
+
+          <TabsContent value="analytics" className="mt-6">
+            <AnalyticsDashboard />
           </TabsContent>
         </Tabs>
 
