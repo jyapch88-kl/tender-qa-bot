@@ -143,7 +143,7 @@ export const ListConversationsResponse = zod.array(
  * @summary Create a new conversation
  */
 export const CreateConversationBody = zod.object({
-  title: zod.string(),
+  title: zod.string().optional(),
 });
 
 /**

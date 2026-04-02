@@ -132,7 +132,7 @@ export interface ConversationWithMessages {
 }
 
 export interface CreateConversationBody {
-  title: string;
+  title?: string;
 }
 
 export interface SendMessageBody {

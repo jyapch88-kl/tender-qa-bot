@@ -527,8 +527,6 @@ components:
       properties:
         title:
           type: string
-      required:
-        - title
 
     SendMessageBody:
       type: object
