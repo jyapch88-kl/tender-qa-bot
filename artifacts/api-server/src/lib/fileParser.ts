@@ -10,6 +10,9 @@ export interface ParsedChunk {
 const CHUNK_SIZE = 800;
 const CHUNK_OVERLAP = 100;
 
+const MAX_ZIP_ENTRIES = 200;
+const MAX_UNCOMPRESSED_BYTES = 500 * 1024 * 1024;
+
 function chunkText(text: string): string[] {
   const words = text.split(/\s+/).filter((w) => w.length > 0);
   const chunks: string[] = [];
@@ -64,6 +67,21 @@ export async function parseUploadedFile(
   if (ext === "zip") {
     const zip = new AdmZip(buffer);
     const entries = zip.getEntries();
+
+    if (entries.length > MAX_ZIP_ENTRIES) {
+      throw new Error(`ZIP contains too many entries (max ${MAX_ZIP_ENTRIES})`);
+    }
+
+    let totalUncompressed = 0;
+    for (const entry of entries) {
+      totalUncompressed += entry.header.size;
+      if (totalUncompressed > MAX_UNCOMPRESSED_BYTES) {
+        throw new Error(
+          `ZIP uncompressed size exceeds limit (max ${MAX_UNCOMPRESSED_BYTES / 1024 / 1024}MB)`,
+        );
+      }
+    }
+
     const results: ParsedFile[] = [];
     for (const entry of entries) {
       if (entry.isDirectory) continue;

@@ -67,7 +67,10 @@ router.patch("/admin/users/:id", requireAdmin, async (req, res): Promise<void> =
 
 router.delete("/admin/users/:id", requireAdmin, async (req, res): Promise<void> => {
   const id = parseInt(req.params["id"] as string, 10);
-  await db.delete(userAccessTable).where(eq(userAccessTable.id, id));
+  await db
+    .update(userAccessTable)
+    .set({ status: "revoked", updatedAt: new Date() })
+    .where(eq(userAccessTable.id, id));
   res.status(204).end();
 });
 
