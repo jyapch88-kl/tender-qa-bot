@@ -31,7 +31,10 @@ app.use(
 
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 
-app.use(cors({ origin: true, credentials: true }));
+const allowedOrigin = process.env.NODE_ENV === "production"
+  ? process.env.FRONTEND_ORIGIN ?? false
+  : true;
+app.use(cors({ origin: allowedOrigin, credentials: true }));
 app.use(cookieParser());
 
 app.use(clerkMiddleware());

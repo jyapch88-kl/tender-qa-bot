@@ -459,7 +459,7 @@ components:
         title:
           type: string
         userId:
-          type: string
+          type: integer
         createdAt:
           type: string
           format: date-time
@@ -481,7 +481,7 @@ components:
         title:
           type: string
         userId:
-          type: string
+          type: integer
         createdAt:
           type: string
           format: date-time

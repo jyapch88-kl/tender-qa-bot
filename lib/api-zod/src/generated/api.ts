@@ -131,7 +131,7 @@ export const DeleteDocumentParams = zod.object({
 export const ListConversationsResponseItem = zod.object({
   id: zod.number(),
   title: zod.string(),
-  userId: zod.string(),
+  userId: zod.number(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -156,7 +156,7 @@ export const GetConversationParams = zod.object({
 export const GetConversationResponse = zod.object({
   id: zod.number(),
   title: zod.string(),
-  userId: zod.string(),
+  userId: zod.number(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
   messages: zod.array(

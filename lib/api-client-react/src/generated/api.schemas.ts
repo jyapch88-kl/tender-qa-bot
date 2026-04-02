@@ -102,7 +102,7 @@ export interface UploadDocumentResult {
 export interface Conversation {
   id: number;
   title: string;
-  userId: string;
+  userId: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -125,7 +125,7 @@ export interface Message {
 export interface ConversationWithMessages {
   id: number;
   title: string;
-  userId: string;
+  userId: number;
   createdAt: string;
   updatedAt: string;
   messages: Message[];
