@@ -246,7 +246,17 @@ export default function Admin() {
                           {format(new Date(user.createdAt), 'MMM d, yyyy')}
                         </TableCell>
                         <TableCell className="text-right space-x-2">
-                          {user.status !== "approved" && (
+                          {user.status === "pending" && (
+                            <>
+                              <Button size="sm" variant="outline" onClick={() => handleUpdateStatus(user.id, "approved")} data-testid={`btn-approve-${user.id}`}>
+                                Approve
+                              </Button>
+                              <Button size="sm" variant="outline" className="text-destructive hover:text-destructive border-destructive/40" onClick={() => handleUpdateStatus(user.id, "revoked")} data-testid={`btn-reject-${user.id}`}>
+                                Reject
+                              </Button>
+                            </>
+                          )}
+                          {user.status === "revoked" && (
                             <Button size="sm" variant="outline" onClick={() => handleUpdateStatus(user.id, "approved")} data-testid={`btn-approve-${user.id}`}>
                               Approve
                             </Button>

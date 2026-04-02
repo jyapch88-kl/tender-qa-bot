@@ -164,6 +164,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TenderDocument"
+
+  /documents/upload:
     post:
       operationId: uploadDocument
       tags: [documents]

@@ -601,7 +601,7 @@ export function useListDocuments<
  * @summary Upload a tender document (admin only)
  */
 export const getUploadDocumentUrl = () => {
-  return `/api/documents`;
+  return `/api/documents/upload`;
 };
 
 export const uploadDocument = async (

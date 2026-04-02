@@ -18,7 +18,7 @@ router.get("/documents", requireAdmin, async (_req, res): Promise<void> => {
 });
 
 router.post(
-  "/documents",
+  "/documents/upload",
   requireAdmin,
   upload.single("file"),
   async (req, res): Promise<void> => {
