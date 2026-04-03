@@ -558,7 +558,7 @@ export default function Chat() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {activeId ? (
           <>
-            <div className="border-b px-6 py-4 flex items-center justify-between bg-card shrink-0">
+            <div className="border-b pl-14 md:pl-6 pr-6 py-4 flex items-center justify-between bg-card shrink-0">
               <h2 className="font-semibold truncate pr-4">
                 {conversations?.find(c => c.id === activeId)?.title || "Loading..."}
               </h2>
@@ -692,7 +692,7 @@ export default function Chat() {
             </div>
           </>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-8 pt-16 md:pt-8">
             <MessageSquare className="h-12 w-12 mb-4 text-muted" />
             <h2 className="text-xl font-semibold mb-2">Tender Intelligence</h2>
             <p className="text-muted-foreground mb-6 max-w-md">
