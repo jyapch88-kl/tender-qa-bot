@@ -244,6 +244,7 @@ export const DeleteDocumentParams = zod.object({
 });
 
 /**
+ * Parses chapter number and title from filenames of documents that have no chapter metadata, and updates both documents and their chunks.
  * @summary Backfill chapter metadata from filenames for documents missing chapter info
  */
 export const BackfillChaptersResponse = zod.object({

@@ -330,6 +330,7 @@ paths:
       operationId: backfillChapters
       tags: [documents]
       summary: Backfill chapter metadata from filenames for documents missing chapter info
+      description: Parses chapter number and title from filenames of documents that have no chapter metadata, and updates both documents and their chunks.
       responses:
         "200":
           description: Backfill result
