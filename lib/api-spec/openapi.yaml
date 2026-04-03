@@ -18,6 +18,8 @@ tags:
     description: Tender document management
   - name: conversations
     description: Chat conversation management
+  - name: bookmarks
+    description: Bookmark management
 paths:
   /healthz:
     get:
@@ -423,6 +425,99 @@ paths:
           content:
             text/event-stream: {}
 
+  /messages/{messageId}/sources:
+    get:
+      operationId: getMessageSources
+      tags: [conversations]
+      summary: Get source document chunks for a message
+      description: Returns the matched document chunks that were used as context for the AI response.
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of source chunks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MessageSource"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bookmarks:
+    get:
+      operationId: listBookmarks
+      tags: [bookmarks]
+      summary: List user's bookmarked messages
+      responses:
+        "200":
+          description: List of bookmarks with message content
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookmarkWithDetails"
+    post:
+      operationId: createBookmark
+      tags: [bookmarks]
+      summary: Bookmark an assistant message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookmarkBody"
+      responses:
+        "201":
+          description: Created bookmark
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bookmark"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bookmarks/{id}:
+    delete:
+      operationId: deleteBookmark
+      tags: [bookmarks]
+      summary: Remove a bookmark
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -766,3 +861,92 @@ components:
         - tokensPerDay
         - noContextCount
         - totalQueries
+
+    Bookmark:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        messageId:
+          type: integer
+        conversationId:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - messageId
+        - conversationId
+        - createdAt
+
+    BookmarkWithDetails:
+      type: object
+      properties:
+        id:
+          type: integer
+        messageId:
+          type: integer
+        conversationId:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        messageContent:
+          type: string
+        messageRole:
+          type: string
+        conversationTitle:
+          type: string
+        questionContent:
+          type: ["string", "null"]
+      required:
+        - id
+        - messageId
+        - conversationId
+        - createdAt
+        - messageContent
+        - messageRole
+        - conversationTitle
+        - questionContent
+
+    CreateBookmarkBody:
+      type: object
+      properties:
+        messageId:
+          type: integer
+        conversationId:
+          type: integer
+      required:
+        - messageId
+        - conversationId
+
+    MessageSource:
+      type: object
+      properties:
+        chunkId:
+          type: integer
+        rankScore:
+          type: number
+        rankPosition:
+          type: integer
+        content:
+          type: string
+        chapterNumber:
+          type: ["string", "null"]
+        chapterTitle:
+          type: ["string", "null"]
+        documentFileName:
+          type: string
+        documentTitle:
+          type: string
+      required:
+        - chunkId
+        - rankScore
+        - rankPosition
+        - content
+        - documentFileName
+        - documentTitle

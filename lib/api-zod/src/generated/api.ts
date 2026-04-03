@@ -306,3 +306,55 @@ export const SendMessageParams = zod.object({
 export const SendMessageBody = zod.object({
   content: zod.string(),
 });
+
+/**
+ * Returns the matched document chunks that were used as context for the AI response.
+ * @summary Get source document chunks for a message
+ */
+export const GetMessageSourcesParams = zod.object({
+  messageId: zod.coerce.number(),
+});
+
+export const GetMessageSourcesResponseItem = zod.object({
+  chunkId: zod.number(),
+  rankScore: zod.number(),
+  rankPosition: zod.number(),
+  content: zod.string(),
+  chapterNumber: zod.string().nullish(),
+  chapterTitle: zod.string().nullish(),
+  documentFileName: zod.string(),
+  documentTitle: zod.string(),
+});
+export const GetMessageSourcesResponse = zod.array(
+  GetMessageSourcesResponseItem,
+);
+
+/**
+ * @summary List user's bookmarked messages
+ */
+export const ListBookmarksResponseItem = zod.object({
+  id: zod.number(),
+  messageId: zod.number(),
+  conversationId: zod.number(),
+  createdAt: zod.coerce.date(),
+  messageContent: zod.string(),
+  messageRole: zod.string(),
+  conversationTitle: zod.string(),
+  questionContent: zod.string().nullable(),
+});
+export const ListBookmarksResponse = zod.array(ListBookmarksResponseItem);
+
+/**
+ * @summary Bookmark an assistant message
+ */
+export const CreateBookmarkBody = zod.object({
+  messageId: zod.number(),
+  conversationId: zod.number(),
+});
+
+/**
+ * @summary Remove a bookmark
+ */
+export const DeleteBookmarkParams = zod.object({
+  id: zod.coerce.number(),
+});

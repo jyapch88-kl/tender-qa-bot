@@ -191,6 +191,44 @@ export interface AiPerformance {
   totalQueries: number;
 }
 
+export interface Bookmark {
+  id: number;
+  userId: number;
+  messageId: number;
+  conversationId: number;
+  createdAt: string;
+}
+
+export interface BookmarkWithDetails {
+  id: number;
+  messageId: number;
+  conversationId: number;
+  createdAt: string;
+  messageContent: string;
+  messageRole: string;
+  conversationTitle: string;
+  /** @nullable */
+  questionContent: string | null;
+}
+
+export interface CreateBookmarkBody {
+  messageId: number;
+  conversationId: number;
+}
+
+export interface MessageSource {
+  chunkId: number;
+  rankScore: number;
+  rankPosition: number;
+  content: string;
+  /** @nullable */
+  chapterNumber?: string | null;
+  /** @nullable */
+  chapterTitle?: string | null;
+  documentFileName: string;
+  documentTitle: string;
+}
+
 export type ListUsersParams = {
   status?: ListUsersStatus;
 };

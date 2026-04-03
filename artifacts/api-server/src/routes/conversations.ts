@@ -10,6 +10,7 @@ import {
 import { eq, sql, desc } from "drizzle-orm";
 import { requireApproved } from "../middlewares/requireAuth";
 import { openai } from "../lib/openai";
+import { logger } from "../lib/logger";
 
 const router = Router();
 
@@ -253,13 +254,96 @@ ${contextBlock}
       chapterTitle: c.chapter_title,
     }));
 
-    res.write(`data: ${JSON.stringify({ done: true, sources })}\n\n`);
+    let followUpSuggestions: string[] = [];
+    try {
+      const suggestionResponse = await openai.chat.completions.create({
+        model: "gpt-4.1-mini",
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are a helpful assistant. Based on the conversation context about tender documents, suggest 2-3 concise follow-up questions the user might want to ask next. Return ONLY a JSON array of strings, no other text.",
+          },
+          ...chatMessages.slice(0, 1),
+          ...previousMessages.slice(-6).map((m) => ({
+            role: m.role as "user" | "assistant",
+            content: m.content,
+          })),
+          { role: "assistant", content: fullContent },
+        ],
+        temperature: 0.7,
+        max_tokens: 200,
+      });
+      const raw = suggestionResponse.choices[0]?.message?.content?.trim() || "[]";
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        followUpSuggestions = parsed.slice(0, 3).map(String);
+      }
+    } catch (err) {
+      logger.warn({ err }, "Failed to generate follow-up suggestions");
+    }
+
+    if (followUpSuggestions.length > 0) {
+      res.write(
+        `data: ${JSON.stringify({ suggestions: followUpSuggestions, messageId: assistantMsg?.id })}\n\n`
+      );
+    }
+
+    res.write(
+      `data: ${JSON.stringify({ done: true, sources, messageId: assistantMsg?.id })}\n\n`
+    );
     res.end();
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Unknown error";
     res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
     res.end();
   }
+});
+
+router.get("/messages/:messageId/sources", requireApproved, async (req, res): Promise<void> => {
+  const messageId = parseInt(req.params["messageId"] as string, 10);
+  const userId = req.userAccess!.id;
+
+  const [msg] = await db
+    .select()
+    .from(messagesTable)
+    .where(eq(messagesTable.id, messageId))
+    .limit(1);
+
+  if (!msg) {
+    res.status(404).json({ error: "Message not found" });
+    return;
+  }
+
+  const [convo] = await db
+    .select()
+    .from(conversationsTable)
+    .where(eq(conversationsTable.id, msg.conversationId))
+    .limit(1);
+
+  if (!convo || convo.userId !== userId) {
+    res.status(404).json({ error: "Message not found" });
+    return;
+  }
+
+  const sources = await db
+    .select({
+      chunkId: queryLogsTable.chunkId,
+      rankScore: queryLogsTable.rankScore,
+      rankPosition: queryLogsTable.rankPosition,
+      content: documentChunksTable.content,
+      chapterNumber: documentChunksTable.chapterNumber,
+      chapterTitle: documentChunksTable.chapterTitle,
+      documentFileName: tenderDocumentsTable.fileName,
+      documentTitle: tenderDocumentsTable.title,
+    })
+    .from(queryLogsTable)
+    .innerJoin(documentChunksTable, eq(queryLogsTable.chunkId, documentChunksTable.id))
+    .innerJoin(tenderDocumentsTable, eq(documentChunksTable.documentId, tenderDocumentsTable.id))
+    .where(eq(queryLogsTable.messageId, messageId))
+    .orderBy(queryLogsTable.rankPosition);
+
+  res.json(sources);
 });
 
 export default router;

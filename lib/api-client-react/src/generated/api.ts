@@ -19,8 +19,11 @@ import type {
 import type {
   AdminStats,
   AiPerformance,
+  Bookmark,
+  BookmarkWithDetails,
   Conversation,
   ConversationWithMessages,
+  CreateBookmarkBody,
   CreateConversationBody,
   DocumentsByType,
   ErrorResponse,
@@ -31,6 +34,7 @@ import type {
   GetUsageOverTimeParams,
   HealthStatus,
   ListUsersParams,
+  MessageSource,
   SendMessageBody,
   TenderDocument,
   TopDocument,
@@ -1694,4 +1698,339 @@ export const useSendMessage = <
   TContext
 > => {
   return useMutation(getSendMessageMutationOptions(options));
+};
+
+/**
+ * Returns the matched document chunks that were used as context for the AI response.
+ * @summary Get source document chunks for a message
+ */
+export const getGetMessageSourcesUrl = (messageId: number) => {
+  return `/api/messages/${messageId}/sources`;
+};
+
+export const getMessageSources = async (
+  messageId: number,
+  options?: RequestInit,
+): Promise<MessageSource[]> => {
+  return customFetch<MessageSource[]>(getGetMessageSourcesUrl(messageId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMessageSourcesQueryKey = (messageId: number) => {
+  return [`/api/messages/${messageId}/sources`] as const;
+};
+
+export const getGetMessageSourcesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMessageSources>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  messageId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getMessageSources>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetMessageSourcesQueryKey(messageId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getMessageSources>>
+  > = ({ signal }) =>
+    getMessageSources(messageId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!messageId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMessageSources>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMessageSourcesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMessageSources>>
+>;
+export type GetMessageSourcesQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get source document chunks for a message
+ */
+
+export function useGetMessageSources<
+  TData = Awaited<ReturnType<typeof getMessageSources>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  messageId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getMessageSources>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMessageSourcesQueryOptions(messageId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List user's bookmarked messages
+ */
+export const getListBookmarksUrl = () => {
+  return `/api/bookmarks`;
+};
+
+export const listBookmarks = async (
+  options?: RequestInit,
+): Promise<BookmarkWithDetails[]> => {
+  return customFetch<BookmarkWithDetails[]>(getListBookmarksUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListBookmarksQueryKey = () => {
+  return [`/api/bookmarks`] as const;
+};
+
+export const getListBookmarksQueryOptions = <
+  TData = Awaited<ReturnType<typeof listBookmarks>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listBookmarks>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListBookmarksQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listBookmarks>>> = ({
+    signal,
+  }) => listBookmarks({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listBookmarks>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListBookmarksQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listBookmarks>>
+>;
+export type ListBookmarksQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List user's bookmarked messages
+ */
+
+export function useListBookmarks<
+  TData = Awaited<ReturnType<typeof listBookmarks>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listBookmarks>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListBookmarksQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Bookmark an assistant message
+ */
+export const getCreateBookmarkUrl = () => {
+  return `/api/bookmarks`;
+};
+
+export const createBookmark = async (
+  createBookmarkBody: CreateBookmarkBody,
+  options?: RequestInit,
+): Promise<Bookmark> => {
+  return customFetch<Bookmark>(getCreateBookmarkUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createBookmarkBody),
+  });
+};
+
+export const getCreateBookmarkMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBookmark>>,
+    TError,
+    { data: BodyType<CreateBookmarkBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createBookmark>>,
+  TError,
+  { data: BodyType<CreateBookmarkBody> },
+  TContext
+> => {
+  const mutationKey = ["createBookmark"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createBookmark>>,
+    { data: BodyType<CreateBookmarkBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createBookmark(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateBookmarkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createBookmark>>
+>;
+export type CreateBookmarkMutationBody = BodyType<CreateBookmarkBody>;
+export type CreateBookmarkMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Bookmark an assistant message
+ */
+export const useCreateBookmark = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createBookmark>>,
+    TError,
+    { data: BodyType<CreateBookmarkBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createBookmark>>,
+  TError,
+  { data: BodyType<CreateBookmarkBody> },
+  TContext
+> => {
+  return useMutation(getCreateBookmarkMutationOptions(options));
+};
+
+/**
+ * @summary Remove a bookmark
+ */
+export const getDeleteBookmarkUrl = (id: number) => {
+  return `/api/bookmarks/${id}`;
+};
+
+export const deleteBookmark = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteBookmarkUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteBookmarkMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteBookmark>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteBookmark>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteBookmark"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteBookmark>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteBookmark(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteBookmarkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteBookmark>>
+>;
+
+export type DeleteBookmarkMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Remove a bookmark
+ */
+export const useDeleteBookmark = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteBookmark>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteBookmark>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteBookmarkMutationOptions(options));
 };

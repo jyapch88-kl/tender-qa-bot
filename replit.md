@@ -25,8 +25,11 @@ A secure AI-powered tender documentation Q&A system. Respondents self-register, 
 - Document upload (.docx, .xlsx, .zip with multiple files)
 - PostgreSQL full-text search (GIN index on document_chunks.content)
 - Streaming AI responses via SSE (gpt-4.1 chat completions)
-- Chapter/section citations in AI responses
+- Chapter/section citations in AI responses with clickable source previews
 - Conversation history management
+- Bookmarked answers — save/remove AI answers, sidebar bookmark panel with navigation
+- AI-suggested follow-up questions — clickable chips below each AI response
+- Source preview — expandable inline panels showing original document text for cited chapters
 - Analytics & Metrics Dashboard (admin) — usage trends, AI performance, document reference rankings, top users
 
 ## Structure
