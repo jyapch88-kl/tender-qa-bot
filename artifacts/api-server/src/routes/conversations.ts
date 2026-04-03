@@ -140,7 +140,8 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
       ORDER BY rank DESC
       LIMIT 8
     `);
-    relevantChunks = result.rows;
+    relevantChunks = Array.isArray(result) ? result : (result as any).rows ?? [];
+    logger.info({ searchQuery, chunksFound: relevantChunks.length }, "Search completed");
   } catch (err) {
     logger.error({ err, searchQuery }, "Full-text search failed");
     relevantChunks = [];
