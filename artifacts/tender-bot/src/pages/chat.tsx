@@ -32,6 +32,8 @@ import {
   ChevronDown,
   ChevronRight,
   Sparkles,
+  History,
+  X,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
@@ -273,19 +275,45 @@ export default function Chat() {
   const handleBookmarkClick = (bookmark: BookmarkWithDetails) => {
     setActiveId(bookmark.conversationId);
     setScrollToMessageId(bookmark.messageId);
+    setShowMobileHistory(false);
   };
 
   const [showBookmarks, setShowBookmarks] = useState(false);
+  const [showMobileHistory, setShowMobileHistory] = useState(false);
 
   return (
-    <div className="flex flex-1 w-full overflow-hidden bg-background">
+    <div className="flex flex-1 w-full overflow-hidden bg-background relative">
+      {/* Mobile history overlay */}
+      {showMobileHistory && (
+        <div
+          className="fixed inset-0 bg-black/50 z-30 md:hidden"
+          onClick={() => setShowMobileHistory(false)}
+        />
+      )}
+
       {/* Sidebar - History */}
-      <div className="w-80 shrink-0 border-r flex flex-col bg-muted/10 hidden md:flex">
+      <div className={`
+        fixed inset-y-0 left-0 z-40 w-80 bg-background border-r flex flex-col
+        transform transition-transform duration-200 ease-in-out
+        ${showMobileHistory ? "translate-x-0" : "-translate-x-full"}
+        md:relative md:translate-x-0 md:flex
+      `}>
         <div className="p-4 border-b">
-          <Button onClick={handleNewChat} className="w-full" disabled={createConv.isPending} data-testid="btn-new-chat">
-            <Plus className="h-4 w-4 mr-2" />
-            New Query
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button onClick={() => { handleNewChat(); setShowMobileHistory(false); }} className="flex-1" disabled={createConv.isPending} data-testid="btn-new-chat">
+              <Plus className="h-4 w-4 mr-2" />
+              New Query
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden h-9 w-9 shrink-0"
+              onClick={() => setShowMobileHistory(false)}
+              data-testid="btn-close-history"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
         <ScrollArea className="flex-1 p-3">
           <div className="mb-3">
@@ -371,7 +399,7 @@ export default function Chat() {
                 {conversations?.map((conv) => (
                   <div
                     key={conv.id}
-                    onClick={() => { setActiveId(conv.id); }}
+                    onClick={() => { setActiveId(conv.id); setShowMobileHistory(false); }}
                     className={`
                       group flex items-center justify-between p-3 rounded-md cursor-pointer transition-colors
                       ${activeId === conv.id ? "bg-accent text-accent-foreground font-medium" : "hover:bg-muted text-muted-foreground"}
@@ -407,7 +435,16 @@ export default function Chat() {
               <h2 className="font-semibold truncate pr-4">
                 {conversations?.find(c => c.id === activeId)?.title || "Loading..."}
               </h2>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setShowMobileHistory(true)}
+                  className="md:hidden h-8 w-8 text-muted-foreground hover:text-foreground"
+                  data-testid="btn-show-history"
+                >
+                  <History className="h-4 w-4" />
+                </Button>
                 <Button
                   variant="ghost"
                   size="icon"
