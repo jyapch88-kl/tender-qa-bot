@@ -106,7 +106,11 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
     content,
   });
 
-  const searchQuery = content.trim();
+  const searchQuery = content
+    .trim()
+    .replace(/^(tell\s+me\s+(about|regarding|on)\s+|what\s+(is|are|about)\s+|how\s+(does|do|is|are|can|to)\s+|explain\s+(to\s+me\s+)?(about\s+)?|describe\s+(the\s+)?|can\s+you\s+(tell|explain|describe)\s+(me\s+)?(about\s+)?(the\s+)?|i\s+want\s+to\s+know\s+(about\s+)?|please\s+|could\s+you\s+|i\s+would\s+like\s+to\s+know\s+(about\s+)?|give\s+me\s+(details?\s+)?(about\s+|on\s+|regarding\s+)?|what\s+do\s+you\s+know\s+about\s+)/gi, '')
+    .replace(/[?!.]+$/g, '')
+    .trim() || content.trim();
 
   let relevantChunks: {
     id: number;
@@ -140,19 +144,7 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
       ORDER BY rank DESC
       LIMIT 8
     `);
-    const isArray = Array.isArray(result);
-    const hasRows = 'rows' in (result as any);
-    const rowsLength = hasRows ? (result as any).rows?.length : undefined;
-    logger.info({
-      searchQuery,
-      resultType: typeof result,
-      isArray,
-      hasRows,
-      rowsLength,
-      resultKeys: Object.keys(result as any),
-      resultLength: isArray ? (result as any).length : undefined,
-    }, "Search raw result debug");
-    relevantChunks = isArray ? result : (result as any).rows ?? [];
+    relevantChunks = Array.isArray(result) ? result : (result as any).rows ?? [];
     logger.info({ searchQuery, chunksFound: relevantChunks.length }, "Search completed");
   } catch (err) {
     logger.error({ err, searchQuery }, "Full-text search failed");
