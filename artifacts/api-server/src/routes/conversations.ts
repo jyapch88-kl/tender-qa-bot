@@ -113,6 +113,7 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
     content: string;
     chapter_number: string | null;
     chapter_title: string | null;
+    file_name: string;
     rank: number;
   }[] = [];
 
@@ -122,6 +123,7 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
       content: string;
       chapter_number: string | null;
       chapter_title: string | null;
+      file_name: string;
       rank: number;
     }>(sql`
       SELECT 
@@ -129,8 +131,10 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
         dc.content,
         dc.chapter_number,
         dc.chapter_title,
+        td.file_name,
         ts_rank(dc.search_vector, plainto_tsquery('english', ${searchQuery})) AS rank
       FROM document_chunks dc
+      INNER JOIN tender_documents td ON td.id = dc.document_id
       WHERE dc.search_vector IS NOT NULL
         AND dc.search_vector @@ plainto_tsquery('english', ${searchQuery})
       ORDER BY rank DESC
@@ -144,10 +148,10 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
   const contextBlock =
     relevantChunks.length > 0
       ? relevantChunks
-          .map((c, i) => {
+          .map((c) => {
             const citation = c.chapter_number
               ? `Chapter ${c.chapter_number}${c.chapter_title ? ` - ${c.chapter_title}` : ""}`
-              : `Chunk ${i + 1}`;
+              : `Section: ${c.chapter_title || c.file_name}`;
             return `[${citation}]\n${c.content}`;
           })
           .join("\n\n---\n\n")
@@ -164,7 +168,7 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
       role: "developer",
       content: `You are a precise, professional tender document assistant. Answer questions strictly based on the provided tender documentation context. 
       
-When citing information, always reference the chapter or section it comes from (e.g., "According to Chapter 3 - Technical Requirements..."). 
+When citing information, always reference the exact chapter or section label shown in square brackets in the context (e.g., "According to Chapter 3 - Technical Requirements..." or "According to Section: Pricing Schedule..."). Never refer to sources by number or order — always use the descriptive label.
 If the answer cannot be found in the provided context, clearly state that the information is not available in the tender documents. 
 Do not speculate or provide information beyond what is in the documents.
 
@@ -258,10 +262,10 @@ ${contextBlock}
     let followUpSuggestions: string[] = [];
     try {
       const suggestionResponse = await openai.chat.completions.create({
-        model: "o4-mini",
+        model: "gpt-4.1-mini",
         messages: [
           {
-            role: "developer",
+            role: "system",
             content:
               "You are a helpful assistant. Based on the conversation context about tender documents, suggest 2-3 concise follow-up questions the user might want to ask next. Return ONLY a JSON array of strings, no other text.",
           },
@@ -272,7 +276,8 @@ ${contextBlock}
           })),
           { role: "assistant", content: fullContent },
         ],
-        max_completion_tokens: 200,
+        temperature: 0.7,
+        max_tokens: 200,
       });
       const raw = suggestionResponse.choices[0]?.message?.content?.trim() || "[]";
       const parsed = JSON.parse(raw);

@@ -7,39 +7,66 @@ interface MarkdownProps {
   messageId?: number | null;
 }
 
-const CITATION_REGEX = /Chapter\s+(\d+(?:\.\d+)*)\s*[-–—:]\s*([^."\n,)]+)/g;
+const CHAPTER_REGEX = /Chapter\s+(\d+(?:\.\d+)*)\s*[-–—:]\s*([^."\n,)]+)/g;
+const SECTION_REGEX = /Section:\s*([^."\n,)]+)/g;
 
 function processTextWithCitations(
   text: string,
   messageId: number,
 ): React.ReactNode[] {
+  const allMatches: { index: number; length: number; chapterNumber: string; chapterTitle: string; label: string }[] = [];
+
+  let match;
+  const chapterRe = new RegExp(CHAPTER_REGEX.source, 'g');
+  while ((match = chapterRe.exec(text)) !== null) {
+    allMatches.push({
+      index: match.index,
+      length: match[0].length,
+      chapterNumber: match[1],
+      chapterTitle: match[2].trim(),
+      label: match[0],
+    });
+  }
+
+  const sectionRe = new RegExp(SECTION_REGEX.source, 'g');
+  while ((match = sectionRe.exec(text)) !== null) {
+    const overlaps = allMatches.some(
+      (m) => match!.index >= m.index && match!.index < m.index + m.length
+    );
+    if (!overlaps) {
+      allMatches.push({
+        index: match.index,
+        length: match[0].length,
+        chapterNumber: '',
+        chapterTitle: match[1].trim(),
+        label: match[0],
+      });
+    }
+  }
+
+  if (allMatches.length === 0) return [text];
+
+  allMatches.sort((a, b) => a.index - b.index);
+
   const parts: React.ReactNode[] = [];
   let lastIndex = 0;
-  const regex = new RegExp(CITATION_REGEX.source, 'g');
-  let match;
 
-  while ((match = regex.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      parts.push(text.slice(lastIndex, match.index));
+  for (const m of allMatches) {
+    if (m.index > lastIndex) {
+      parts.push(text.slice(lastIndex, m.index));
     }
-
-    const chapterNumber = match[1];
-    const chapterTitle = match[2].trim();
-
     parts.push(
       <CitationButton
-        key={`cite-${match.index}`}
-        label={match[0]}
-        chapterNumber={chapterNumber}
-        chapterTitle={chapterTitle}
+        key={`cite-${m.index}`}
+        label={m.label}
+        chapterNumber={m.chapterNumber}
+        chapterTitle={m.chapterTitle}
         messageId={messageId}
       />
     );
-
-    lastIndex = match.index + match[0].length;
+    lastIndex = m.index + m.length;
   }
 
-  if (lastIndex === 0) return [text];
   if (lastIndex < text.length) {
     parts.push(text.slice(lastIndex));
   }
@@ -129,8 +156,8 @@ function SourcePreviewInline({
         if (cancelled) return;
         const matching = sources.find(
           (s: any) =>
-            s.chapterNumber === chapterNumber ||
-            (chapterTitle && s.chapterTitle === chapterTitle)
+            (chapterNumber && s.chapterNumber === chapterNumber) ||
+            (chapterTitle && (s.chapterTitle === chapterTitle || s.documentFileName === chapterTitle))
         );
         setSourceData(matching || (sources.length > 0 ? sources[0] : null));
       } catch {
