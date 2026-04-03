@@ -140,7 +140,19 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
       ORDER BY rank DESC
       LIMIT 8
     `);
-    relevantChunks = Array.isArray(result) ? result : (result as any).rows ?? [];
+    const isArray = Array.isArray(result);
+    const hasRows = 'rows' in (result as any);
+    const rowsLength = hasRows ? (result as any).rows?.length : undefined;
+    logger.info({
+      searchQuery,
+      resultType: typeof result,
+      isArray,
+      hasRows,
+      rowsLength,
+      resultKeys: Object.keys(result as any),
+      resultLength: isArray ? (result as any).length : undefined,
+    }, "Search raw result debug");
+    relevantChunks = isArray ? result : (result as any).rows ?? [];
     logger.info({ searchQuery, chunksFound: relevantChunks.length }, "Search completed");
   } catch (err) {
     logger.error({ err, searchQuery }, "Full-text search failed");
