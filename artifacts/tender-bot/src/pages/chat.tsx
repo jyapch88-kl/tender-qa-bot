@@ -11,11 +11,8 @@ import {
   getListBookmarksQueryKey,
   useCreateBookmark,
   useDeleteBookmark,
-  useGetMessageSources,
-  getGetMessageSourcesQueryKey,
   type ConversationWithMessages,
   type BookmarkWithDetails,
-  type MessageSource,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,118 +29,12 @@ import {
   AlertCircle,
   Bookmark,
   BookmarkCheck,
-  FileText,
   ChevronDown,
   ChevronRight,
   Sparkles,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-
-interface SourcePreviewProps {
-  messageId: number;
-  chapterNumber: string | null;
-  chapterTitle: string | null;
-  autoOpen?: boolean;
-}
-
-function SourcePreview({ messageId, chapterNumber, chapterTitle, autoOpen }: SourcePreviewProps) {
-  const [isOpen, setIsOpen] = useState(autoOpen ?? false);
-  const { data: sources, isLoading } = useGetMessageSources(messageId, {
-    query: {
-      enabled: isOpen,
-      queryKey: getGetMessageSourcesQueryKey(messageId),
-    },
-  });
-
-  const label = chapterNumber
-    ? `Chapter ${chapterNumber}${chapterTitle ? ` - ${chapterTitle}` : ""}`
-    : chapterTitle || "Source";
-
-  const matchingSource = sources?.find(
-    (s: MessageSource) =>
-      s.chapterNumber === chapterNumber ||
-      (chapterTitle && s.chapterTitle === chapterTitle)
-  );
-  const displaySource = matchingSource || (sources && sources.length > 0 ? sources[0] : null);
-
-  return (
-    <div className="my-1">
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 hover:underline transition-colors font-medium"
-      >
-        <FileText className="h-3 w-3" />
-        {label}
-        {isOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-      </button>
-      {isOpen && (
-        <div className="mt-1 p-3 bg-background/50 border rounded-md text-xs">
-          {isLoading ? (
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Loader2 className="h-3 w-3 animate-spin" />
-              Loading source...
-            </div>
-          ) : displaySource ? (
-            <div>
-              <div className="flex items-center gap-2 mb-2 text-muted-foreground">
-                <FileText className="h-3 w-3" />
-                <span className="font-medium">{displaySource.documentFileName}</span>
-                {displaySource.chapterNumber && (
-                  <span>
-                    — Ch. {displaySource.chapterNumber}
-                    {displaySource.chapterTitle ? `: ${displaySource.chapterTitle}` : ""}
-                  </span>
-                )}
-              </div>
-              <div className="text-foreground/80 whitespace-pre-wrap leading-relaxed max-h-48 overflow-y-auto">
-                {displaySource.content.length > 800
-                  ? displaySource.content.slice(0, 800) + "…"
-                  : displaySource.content}
-              </div>
-            </div>
-          ) : (
-            <span className="text-muted-foreground">No source text available.</span>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-interface CitationInfo {
-  chapterNumber: string;
-  chapterTitle: string;
-}
-
-interface InlineCitationProps {
-  messageId: number;
-  citation: CitationInfo;
-  label: string;
-}
-
-function InlineCitation({ messageId, citation, label }: InlineCitationProps) {
-  const [showPreview, setShowPreview] = useState(false);
-
-  return (
-    <span className="inline">
-      <button
-        onClick={() => setShowPreview(!showPreview)}
-        className="inline text-primary hover:text-primary/80 hover:underline font-medium cursor-pointer transition-colors"
-      >
-        {label}
-      </button>
-      {showPreview && (
-        <SourcePreview
-          messageId={messageId}
-          chapterNumber={citation.chapterNumber}
-          chapterTitle={citation.chapterTitle}
-          autoOpen
-        />
-      )}
-    </span>
-  );
-}
 
 function MessageWithCitations({
   content,
@@ -152,54 +43,7 @@ function MessageWithCitations({
   content: string;
   messageId: number | null;
 }) {
-  if (!messageId) return <Markdown content={content} />;
-
-  const citationRegex = /Chapter\s+(\d+(?:\.\d+)*)\s*[-–—]\s*([^."\n]+)/g;
-  const citations: { start: number; end: number; chapterNumber: string; chapterTitle: string; fullMatch: string }[] = [];
-  let match;
-
-  while ((match = citationRegex.exec(content)) !== null) {
-    citations.push({
-      start: match.index,
-      end: match.index + match[0].length,
-      chapterNumber: match[1],
-      chapterTitle: match[2].trim(),
-      fullMatch: match[0],
-    });
-  }
-
-  if (citations.length === 0) {
-    return <Markdown content={content} />;
-  }
-
-  const parts: React.ReactNode[] = [];
-  let lastIndex = 0;
-
-  for (let i = 0; i < citations.length; i++) {
-    const c = citations[i];
-    if (c.start > lastIndex) {
-      parts.push(
-        <Markdown key={`text-${i}`} content={content.slice(lastIndex, c.start)} />
-      );
-    }
-    parts.push(
-      <InlineCitation
-        key={`cite-${i}`}
-        messageId={messageId}
-        citation={{ chapterNumber: c.chapterNumber, chapterTitle: c.chapterTitle }}
-        label={c.fullMatch}
-      />
-    );
-    lastIndex = c.end;
-  }
-
-  if (lastIndex < content.length) {
-    parts.push(
-      <Markdown key="text-end" content={content.slice(lastIndex)} />
-    );
-  }
-
-  return <>{parts}</>;
+  return <Markdown content={content} messageId={messageId} />;
 }
 
 interface FollowUpChipsProps {
