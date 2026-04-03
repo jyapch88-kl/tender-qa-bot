@@ -244,6 +244,15 @@ export const DeleteDocumentParams = zod.object({
 });
 
 /**
+ * @summary Backfill chapter metadata from filenames for documents missing chapter info
+ */
+export const BackfillChaptersResponse = zod.object({
+  updated: zod.number(),
+  total: zod.number(),
+  message: zod.string(),
+});
+
+/**
  * @summary List conversations for the current user
  */
 export const ListConversationsResponseItem = zod.object({

@@ -19,6 +19,7 @@ import type {
 import type {
   AdminStats,
   AiPerformance,
+  BackfillChapters200,
   Bookmark,
   BookmarkWithDetails,
   Conversation,
@@ -1278,6 +1279,87 @@ export const useDeleteDocument = <
   TContext
 > => {
   return useMutation(getDeleteDocumentMutationOptions(options));
+};
+
+/**
+ * @summary Backfill chapter metadata from filenames for documents missing chapter info
+ */
+export const getBackfillChaptersUrl = () => {
+  return `/api/admin/documents/backfill-chapters`;
+};
+
+export const backfillChapters = async (
+  options?: RequestInit,
+): Promise<BackfillChapters200> => {
+  return customFetch<BackfillChapters200>(getBackfillChaptersUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getBackfillChaptersMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof backfillChapters>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof backfillChapters>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["backfillChapters"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof backfillChapters>>,
+    void
+  > = () => {
+    return backfillChapters(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type BackfillChaptersMutationResult = NonNullable<
+  Awaited<ReturnType<typeof backfillChapters>>
+>;
+
+export type BackfillChaptersMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Backfill chapter metadata from filenames for documents missing chapter info
+ */
+export const useBackfillChapters = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof backfillChapters>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof backfillChapters>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getBackfillChaptersMutationOptions(options));
 };
 
 /**

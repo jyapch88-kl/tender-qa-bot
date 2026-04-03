@@ -306,3 +306,9 @@ export const GetAiPerformanceDays = {
   NUMBER_30: 30,
   NUMBER_90: 90,
 } as const;
+
+export type BackfillChapters200 = {
+  updated: number;
+  total: number;
+  message: string;
+};

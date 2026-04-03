@@ -2,12 +2,21 @@ import { Router } from "express";
 import multer from "multer";
 import { db } from "@workspace/db";
 import { tenderDocumentsTable, documentChunksTable } from "@workspace/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, isNull } from "drizzle-orm";
 import { requireAdmin } from "../middlewares/requireAuth";
 import { parseUploadedFile, createChunks } from "../lib/fileParser";
+import { logger } from "../lib/logger";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
+
+const CHAPTER_FILENAME_REGEX = /Chapter\s+(\d+(?:[A-Za-z]|\.\d+)*)\s*[-–—]\s*(.+?)(?:_v\d+)?\.(?:pdf|xlsx|docx)$/i;
+
+function extractChapterFromFilename(fileName: string): { chapterNumber: string; chapterTitle: string } | null {
+  const match = fileName.match(CHAPTER_FILENAME_REGEX);
+  if (!match) return null;
+  return { chapterNumber: match[1], chapterTitle: match[2].trim() };
+}
 
 router.get("/documents", requireAdmin, async (_req, res): Promise<void> => {
   const docs = await db
@@ -27,7 +36,7 @@ router.post(
       return;
     }
 
-    const { chapterNumber, chapterTitle } = req.body as {
+    const { chapterNumber: manualChapterNum, chapterTitle: manualChapterTitle } = req.body as {
       chapterNumber?: string;
       chapterTitle?: string;
     };
@@ -45,12 +54,16 @@ router.post(
       for (const { fileName, text } of parsed) {
         const chunks = createChunks(text);
 
+        const extracted = extractChapterFromFilename(fileName);
+        const chapterNumber = manualChapterNum || extracted?.chapterNumber || null;
+        const chapterTitle = manualChapterTitle || extracted?.chapterTitle || null;
+
         const [doc] = await db
           .insert(tenderDocumentsTable)
           .values({
             title: chapterTitle ?? fileName,
-            chapterNumber: chapterNumber ?? null,
-            chapterTitle: chapterTitle ?? null,
+            chapterNumber,
+            chapterTitle,
             fileName,
             chunkCount: chunks.length,
           })
@@ -64,8 +77,8 @@ router.post(
                 ${doc.id},
                 ${c.chunkIndex},
                 ${c.content},
-                ${chapterNumber ?? null},
-                ${chapterTitle ?? null},
+                ${chapterNumber},
+                ${chapterTitle},
                 to_tsvector('english', ${c.content})
               )
             `);
@@ -86,6 +99,48 @@ router.post(
     }
   },
 );
+
+router.post("/admin/documents/backfill-chapters", requireAdmin, async (_req, res): Promise<void> => {
+  try {
+    const docs = await db
+      .select()
+      .from(tenderDocumentsTable)
+      .where(isNull(tenderDocumentsTable.chapterNumber));
+
+    let updated = 0;
+
+    for (const doc of docs) {
+      const extracted = extractChapterFromFilename(doc.fileName);
+      if (!extracted) continue;
+
+      await db
+        .update(tenderDocumentsTable)
+        .set({
+          chapterNumber: extracted.chapterNumber,
+          chapterTitle: extracted.chapterTitle,
+          title: extracted.chapterTitle,
+        })
+        .where(eq(tenderDocumentsTable.id, doc.id));
+
+      await db
+        .update(documentChunksTable)
+        .set({
+          chapterNumber: extracted.chapterNumber,
+          chapterTitle: extracted.chapterTitle,
+        })
+        .where(eq(documentChunksTable.documentId, doc.id));
+
+      updated++;
+    }
+
+    logger.info({ updated, total: docs.length }, "Chapter metadata backfill complete");
+    res.json({ updated, total: docs.length, message: `Updated ${updated} of ${docs.length} documents` });
+  } catch (err: unknown) {
+    logger.error({ err }, "Chapter backfill failed");
+    const message = err instanceof Error ? err.message : "Unknown error";
+    res.status(500).json({ error: message });
+  }
+});
 
 router.delete("/documents/:id", requireAdmin, async (req, res): Promise<void> => {
   const id = parseInt(req.params["id"] as string, 10);

@@ -141,7 +141,8 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
       LIMIT 8
     `);
     relevantChunks = result.rows;
-  } catch {
+  } catch (err) {
+    logger.error({ err, searchQuery }, "Full-text search failed");
     relevantChunks = [];
   }
 

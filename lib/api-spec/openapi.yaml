@@ -325,6 +325,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /admin/documents/backfill-chapters:
+    post:
+      operationId: backfillChapters
+      tags: [documents]
+      summary: Backfill chapter metadata from filenames for documents missing chapter info
+      responses:
+        "200":
+          description: Backfill result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - updated
+                  - total
+                  - message
+                properties:
+                  updated:
+                    type: integer
+                  total:
+                    type: integer
+                  message:
+                    type: string
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /conversations:
     get:
       operationId: listConversations

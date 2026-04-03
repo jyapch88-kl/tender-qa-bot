@@ -11,6 +11,7 @@ import {
   getListDocumentsQueryKey,
   useUploadDocument,
   useDeleteDocument,
+  useBackfillChapters,
   ListUsersStatus
 } from "@workspace/api-client-react";
 import { format } from "date-fns";
@@ -48,6 +49,7 @@ export default function Admin() {
   const deleteUser = useDeleteUser();
   const uploadDoc = useUploadDocument();
   const deleteDoc = useDeleteDocument();
+  const backfillChapters = useBackfillChapters();
 
   // Document Upload State
   const [file, setFile] = useState<File | null>(null);
@@ -117,6 +119,18 @@ export default function Admin() {
         queryClient.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetAdminStatsQueryKey() });
         toast({ title: "Document deleted" });
+      }
+    });
+  };
+
+  const handleBackfillChapters = () => {
+    backfillChapters.mutate(undefined, {
+      onSuccess: (result) => {
+        queryClient.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
+        toast({ title: "Backfill complete", description: result.message });
+      },
+      onError: (err: Error) => {
+        toast({ title: "Backfill failed", description: err?.message || "An error occurred", variant: "destructive" });
       }
     });
   };
@@ -326,6 +340,29 @@ export default function Admin() {
                 </form>
               </CardContent>
             </Card>
+
+            {documents && documents.some((doc) => !doc.chapterNumber) && (
+              <div className="flex items-center justify-between p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg">
+                <div>
+                  <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
+                    {documents.filter((doc) => !doc.chapterNumber).length} document(s) missing chapter metadata
+                  </p>
+                  <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
+                    Auto-extract chapter numbers and titles from filenames to improve search citations.
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleBackfillChapters}
+                  disabled={backfillChapters.isPending}
+                  data-testid="btn-backfill-chapters"
+                  className="border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                >
+                  {backfillChapters.isPending ? "Processing..." : "Backfill Chapter Info"}
+                </Button>
+              </div>
+            )}
 
             <div className="rounded-md border bg-card overflow-hidden">
               <Table>
