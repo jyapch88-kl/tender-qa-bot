@@ -159,9 +159,9 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
     .where(eq(messagesTable.conversationId, id))
     .orderBy(messagesTable.createdAt);
 
-  const chatMessages: { role: "system" | "user" | "assistant"; content: string }[] = [
+  const chatMessages: { role: "developer" | "user" | "assistant"; content: string }[] = [
     {
-      role: "system",
+      role: "developer",
       content: `You are a precise, professional tender document assistant. Answer questions strictly based on the provided tender documentation context. 
       
 When citing information, always reference the chapter or section it comes from (e.g., "According to Chapter 3 - Technical Requirements..."). 
@@ -188,14 +188,14 @@ ${contextBlock}
     const startTime = Date.now();
 
     const stream = await openai.chat.completions.create({
-      model: "gpt-4.1",
+      model: "o4-mini",
       messages: chatMessages,
       stream: true,
       stream_options: { include_usage: true },
     });
 
     let fullContent = "";
-    let tokenUsage: { prompt: number; completion: number; total: number } | null = null;
+    let tokenUsage: { prompt: number; completion: number; reasoning: number; total: number } | null = null;
 
     for await (const chunk of stream) {
       const delta = chunk.choices[0]?.delta?.content;
@@ -207,6 +207,7 @@ ${contextBlock}
         tokenUsage = {
           prompt: chunk.usage.prompt_tokens,
           completion: chunk.usage.completion_tokens,
+          reasoning: chunk.usage.completion_tokens_details?.reasoning_tokens ?? 0,
           total: chunk.usage.total_tokens,
         };
       }
@@ -257,10 +258,10 @@ ${contextBlock}
     let followUpSuggestions: string[] = [];
     try {
       const suggestionResponse = await openai.chat.completions.create({
-        model: "gpt-4.1-mini",
+        model: "o4-mini",
         messages: [
           {
-            role: "system",
+            role: "developer",
             content:
               "You are a helpful assistant. Based on the conversation context about tender documents, suggest 2-3 concise follow-up questions the user might want to ask next. Return ONLY a JSON array of strings, no other text.",
           },
@@ -271,8 +272,7 @@ ${contextBlock}
           })),
           { role: "assistant", content: fullContent },
         ],
-        temperature: 0.7,
-        max_tokens: 200,
+        max_completion_tokens: 200,
       });
       const raw = suggestionResponse.choices[0]?.message?.content?.trim() || "[]";
       const parsed = JSON.parse(raw);
