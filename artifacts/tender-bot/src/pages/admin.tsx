@@ -341,11 +341,11 @@ export default function Admin() {
               </CardContent>
             </Card>
 
-            {documents && documents.some((doc) => !doc.chapterNumber) && (
+            {documents && documents.some((doc) => !doc.chapterNumber && /chapter/i.test(doc.fileName)) && (
               <div className="flex items-center justify-between p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg">
                 <div>
                   <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
-                    {documents.filter((doc) => !doc.chapterNumber).length} document(s) missing chapter metadata
+                    {documents.filter((doc) => !doc.chapterNumber && /chapter/i.test(doc.fileName)).length} document(s) missing chapter metadata
                   </p>
                   <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
                     Auto-extract chapter numbers and titles from filenames to improve search citations.
