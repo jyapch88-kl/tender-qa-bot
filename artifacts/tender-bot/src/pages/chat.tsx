@@ -137,6 +137,14 @@ export default function Chat() {
   }, [scrollToMessageId, activeConversation?.messages]);
 
   const handleNewChat = () => {
+    const existingEmpty = conversations?.find(
+      (c) => c.title === "New Conversation"
+    );
+    if (existingEmpty) {
+      setActiveId(existingEmpty.id);
+      return;
+    }
+
     createConv.mutate(
       { data: { title: "New Conversation" } },
       {
