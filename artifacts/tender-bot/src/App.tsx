@@ -13,6 +13,7 @@ import Admin from "@/pages/admin";
 import NotFound from "@/pages/not-found";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useVersionCheck } from "@/hooks/use-version-check";
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 const clerkProxyUrl = import.meta.env.PROD ? import.meta.env.VITE_CLERK_PROXY_URL : undefined;
@@ -144,6 +145,7 @@ function RedirectTo({ to }: { to: string }) {
 
 function AppRoutes() {
   const [, setLocation] = useLocation();
+  useVersionCheck();
   return (
     <ClerkProvider
       publishableKey={clerkPubKey}

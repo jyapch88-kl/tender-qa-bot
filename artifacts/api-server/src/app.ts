@@ -31,6 +31,13 @@ app.use(
 
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 
+app.get("/api/version", (_req, res) => {
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate");
+  res.set("Pragma", "no-cache");
+  res.set("Expires", "0");
+  res.json({ version: process.env.BUILD_VERSION ?? "dev" });
+});
+
 const allowedOrigin = process.env.NODE_ENV === "production"
   ? process.env.FRONTEND_ORIGIN ?? false
   : true;
