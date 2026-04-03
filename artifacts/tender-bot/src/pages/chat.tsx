@@ -562,6 +562,17 @@ export default function Chat() {
               <h2 className="font-semibold truncate pr-4">
                 {conversations?.find(c => c.id === activeId)?.title || "Loading..."}
               </h2>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleNewChat}
+                disabled={createConv.isPending}
+                className="md:hidden shrink-0"
+                data-testid="btn-new-chat-mobile"
+              >
+                <Plus className="h-4 w-4 mr-1" />
+                New
+              </Button>
             </div>
             
             <div 
