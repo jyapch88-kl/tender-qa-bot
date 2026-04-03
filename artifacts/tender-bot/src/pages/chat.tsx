@@ -265,6 +265,9 @@ export default function Chat() {
     if (conversations?.length && !activeId) {
       setActiveId(conversations[0].id);
     }
+    if (activeId && conversations && !conversations.find(c => c.id === activeId)) {
+      setActiveId(conversations.length > 0 ? conversations[0].id : null);
+    }
   }, [conversations, activeId]);
 
   useEffect(() => {
@@ -309,9 +312,7 @@ export default function Chat() {
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
-          if (activeId === id) {
-            setActiveId(null);
-          }
+          setActiveId((current) => (current === id ? null : current));
           toast({ title: "Success", description: "Conversation deleted" });
         }
       }
@@ -562,17 +563,29 @@ export default function Chat() {
               <h2 className="font-semibold truncate pr-4">
                 {conversations?.find(c => c.id === activeId)?.title || "Loading..."}
               </h2>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleNewChat}
-                disabled={createConv.isPending}
-                className="md:hidden shrink-0"
-                data-testid="btn-new-chat-mobile"
-              >
-                <Plus className="h-4 w-4 mr-1" />
-                New
-              </Button>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={(e) => handleDelete(activeId, e)}
+                  disabled={deleteConv.isPending}
+                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                  data-testid="btn-delete-chat-header"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleNewChat}
+                  disabled={createConv.isPending}
+                  className="md:hidden shrink-0"
+                  data-testid="btn-new-chat-mobile"
+                >
+                  <Plus className="h-4 w-4 mr-1" />
+                  New
+                </Button>
+              </div>
             </div>
             
             <div 
