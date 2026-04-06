@@ -10,6 +10,7 @@ import {
 import { eq, sql, desc } from "drizzle-orm";
 import { requireApproved } from "../middlewares/requireAuth";
 import { openai } from "../lib/openai";
+import { generateEmbedding } from "../lib/embeddings";
 import { logger } from "../lib/logger";
 
 function extractRows<T>(result: unknown): T[] {
@@ -186,11 +187,36 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
   };
 
   try {
-    relevantChunks = await executeFtsFallback(content.trim());
-    logger.info({ query: content.trim(), chunksFound: relevantChunks.length }, "FTS search completed");
+    const queryEmbedding = await generateEmbedding(content.trim());
+    const vecStr = `[${queryEmbedding.join(",")}]`;
+    const semanticResult = await db.execute<ChunkRow>(sql`
+      SELECT
+        dc.id,
+        dc.content,
+        dc.chapter_number,
+        dc.chapter_title,
+        td.file_name,
+        (1 - (dc.embedding <=> ${vecStr}::vector)) AS rank
+      FROM document_chunks dc
+      INNER JOIN tender_documents td ON td.id = dc.document_id
+      WHERE dc.embedding IS NOT NULL
+      ORDER BY dc.embedding <=> ${vecStr}::vector
+      LIMIT 8
+    `);
+    relevantChunks = extractRows<ChunkRow>(semanticResult).filter(c => c.rank > 0.3);
+    logger.info({ query: content.trim(), chunksFound: relevantChunks.length }, "Semantic search completed");
   } catch (err) {
-    logger.error({ err }, "FTS search failed");
-    relevantChunks = [];
+    logger.warn({ err }, "Semantic search failed, falling back to FTS");
+  }
+
+  if (relevantChunks.length === 0) {
+    try {
+      relevantChunks = await executeFtsFallback(content.trim());
+      logger.info({ query: content.trim(), chunksFound: relevantChunks.length }, "FTS fallback search completed");
+    } catch (err) {
+      logger.error({ err }, "FTS search failed");
+      relevantChunks = [];
+    }
   }
 
   const contextBlock =

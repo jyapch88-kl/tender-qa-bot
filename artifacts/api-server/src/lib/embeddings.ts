@@ -1,6 +1,14 @@
 import OpenAI from "openai";
-import { openai } from "./openai";
 import { logger } from "./logger";
+
+if (!process.env.OPENAI_API_KEY) {
+  logger.warn("OPENAI_API_KEY is not set. Embedding generation and semantic search will be unavailable.");
+}
+
+const embeddingsClient = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY || "",
+  baseURL: "https://api.openai.com/v1",
+});
 
 const EMBEDDING_MODEL = "text-embedding-3-small";
 const MAX_BATCH_SIZE = 100;
@@ -9,7 +17,7 @@ export async function generateEmbedding(text: string): Promise<number[]> {
   const maxRetries = 3;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const response = await openai.embeddings.create({
+      const response = await embeddingsClient.embeddings.create({
         model: EMBEDDING_MODEL,
         input: text,
       });
@@ -36,7 +44,7 @@ export async function generateEmbeddings(texts: string[]): Promise<number[][]> {
 
     while (retries < maxRetries) {
       try {
-        const response = await openai.embeddings.create({
+        const response = await embeddingsClient.embeddings.create({
           model: EMBEDDING_MODEL,
           input: batch,
         });
