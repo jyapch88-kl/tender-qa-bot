@@ -7,8 +7,9 @@ interface MarkdownProps {
   messageId?: number | null;
 }
 
-const CHAPTER_REGEX = /Chapter\s+(\d+(?:\.\d+)*)\s*[-–—:]\s*([^."\n,)]+)/g;
+const CHAPTER_REGEX = /Chapter\s+(\d+(?:[A-Za-z]|\.\d+)*)\s*[-–—:,]\s*([^."\n)]+?)(?=\s*[."\n)\]]|$)/g;
 const SECTION_REGEX = /Section:\s*([^."\n,)]+)/g;
+const BRACKET_CITE_REGEX = /\[([^\]]*?Chapter\s+\d+[^\]]*?)\]/g;
 
 function processTextWithCitations(
   text: string,
@@ -26,6 +27,25 @@ function processTextWithCitations(
       chapterTitle: match[2].trim(),
       label: match[0],
     });
+  }
+
+  const bracketRe = new RegExp(BRACKET_CITE_REGEX.source, 'g');
+  while ((match = bracketRe.exec(text)) !== null) {
+    const inner = match[1];
+    const chapterMatch = inner.match(/Chapter\s+(\d+(?:[A-Za-z]|\.\d+)*)/);
+    const chapterNum = chapterMatch ? chapterMatch[1] : '';
+    const overlaps = allMatches.some(
+      (m) => match!.index >= m.index && match!.index < m.index + m.length
+    );
+    if (!overlaps) {
+      allMatches.push({
+        index: match.index,
+        length: match[0].length,
+        chapterNumber: chapterNum,
+        chapterTitle: inner.replace(/Chapter\s+\d+(?:[A-Za-z]|\.\d+)*\s*[-–—:,]?\s*/, '').trim() || inner,
+        label: match[0],
+      });
+    }
   }
 
   const sectionRe = new RegExp(SECTION_REGEX.source, 'g');
