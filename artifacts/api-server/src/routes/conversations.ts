@@ -252,12 +252,14 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
   try {
     const ftsChunks = await executeFtsFallback(content.trim());
     if (ftsChunks.length > 0) {
-      const existingIds = new Set(relevantChunks.map(c => c.id));
-      const newChunks = ftsChunks.filter(c => !existingIds.has(c.id));
-      if (newChunks.length > 0) {
-        relevantChunks = [...relevantChunks, ...newChunks].slice(0, 10);
-        logger.info({ query: content.trim(), addedFts: newChunks.length, totalChunks: relevantChunks.length }, "FTS results merged");
-      }
+      const ftsIds = new Set(ftsChunks.map(c => c.id));
+      const semanticOnly = relevantChunks.filter(c => !ftsIds.has(c.id));
+      relevantChunks = [...ftsChunks, ...semanticOnly].slice(0, 10);
+      logger.info({
+        query: content.trim(),
+        ftsChunkIds: ftsChunks.map(c => c.id),
+        totalChunks: relevantChunks.length,
+      }, "FTS + semantic results merged (FTS prioritized)");
     }
   } catch (err) {
     logger.error({ err }, "FTS supplementary search failed");
