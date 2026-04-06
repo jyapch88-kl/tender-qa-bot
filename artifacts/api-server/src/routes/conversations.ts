@@ -12,6 +12,7 @@ import { requireApproved } from "../middlewares/requireAuth";
 import { openai } from "../lib/openai";
 import { generateEmbedding } from "../lib/embeddings";
 import { logger } from "../lib/logger";
+import { ACRONYM_GLOSSARY, expandAcronyms } from "../lib/acronymGlossary";
 
 function extractRows<T>(result: unknown): T[] {
   if (Array.isArray(result)) return result as T[];
@@ -158,18 +159,52 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
 
   const executeFtsFallback = async (query: string): Promise<ChunkRow[]> => {
     const cleaned = stripConversationalPrefixes(query);
+    const expanded = expandAcronyms(cleaned);
+    const searchTerms = expanded !== cleaned
+      ? [expanded, cleaned]
+      : [cleaned];
 
-    let results = await executeFtsSearch(cleaned);
-    if (results.length > 0) return results;
+    if (expanded !== cleaned) {
+      logger.info({ original: cleaned, expanded }, "Acronym expansion applied");
+    }
+
+    for (const term of searchTerms) {
+      const results = await executeFtsSearch(term);
+      if (results.length > 0) return results;
+    }
 
     if (cleaned.includes(' ')) {
       const words = cleaned.split(/\s+/).filter(w => w.length > 1);
       for (const word of words) {
-        results = await executeFtsSearch(word);
+        const acronymFull = ACRONYM_GLOSSARY[word.toUpperCase()];
+        if (acronymFull) {
+          const results = await executeFtsSearch(acronymFull);
+          if (results.length > 0) {
+            logger.info({ query: cleaned, acronym: word, expanded: acronymFull, chunksFound: results.length }, "Acronym expansion word fallback hit");
+            return results;
+          }
+        }
+        const results = await executeFtsSearch(word);
         if (results.length > 0) {
           logger.info({ query: cleaned, fallbackTerm: word, chunksFound: results.length }, "FTS word fallback hit");
           return results;
         }
+      }
+    }
+
+    const acronymFull = ACRONYM_GLOSSARY[cleaned.toUpperCase()];
+    if (acronymFull) {
+      const likeResult = await db.execute<ChunkRow>(sql`
+        SELECT dc.id, dc.content, dc.chapter_number, dc.chapter_title, td.file_name, 1.0 AS rank
+        FROM document_chunks dc
+        INNER JOIN tender_documents td ON td.id = dc.document_id
+        WHERE dc.content ILIKE ${'%' + acronymFull + '%'}
+        LIMIT 8
+      `);
+      const likeRows = extractRows<ChunkRow>(likeResult);
+      if (likeRows.length > 0) {
+        logger.info({ query: cleaned, acronym: cleaned, expanded: acronymFull, chunksFound: likeRows.length }, "Acronym ILIKE expansion hit");
+        return likeRows;
       }
     }
 
@@ -221,7 +256,8 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
   };
 
   try {
-    const queryEmbedding = await generateEmbedding(content.trim());
+    const expandedQuery = expandAcronyms(content.trim());
+    const queryEmbedding = await generateEmbedding(expandedQuery);
     const vecStr = `[${queryEmbedding.join(",")}]`;
     const semanticResult = await db.execute<ChunkRow>(sql`
       SELECT
