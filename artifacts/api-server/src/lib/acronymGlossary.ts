@@ -1,4 +1,9 @@
-export const ACRONYM_GLOSSARY: Record<string, string> = {
+import { db } from "@workspace/db";
+import { acronymGlossaryTable, acronymDocumentSourcesTable } from "@workspace/db/schema";
+import { eq, notInArray, sql } from "drizzle-orm";
+import { logger } from "./logger";
+
+const HARDCODED_ACRONYMS: Record<string, string> = {
   "AA": "Approving Authority",
   "AAD": "Azure Active Directory",
   "ABLR": "Automated Baseline Log Review",
@@ -124,20 +129,123 @@ export const ACRONYM_GLOSSARY: Record<string, string> = {
   "XP": "Extreme Programming",
 };
 
-export function expandAcronyms(query: string): string {
-  const upper = query.toUpperCase().trim();
+let cachedGlossary: Record<string, string> | null = null;
+let cacheTimestamp = 0;
+const CACHE_TTL_MS = 60_000;
+
+export async function seedAcronymGlossary(): Promise<void> {
+  try {
+    const entries = Object.entries(HARDCODED_ACRONYMS);
+    for (const [acronym, fullForm] of entries) {
+      await db
+        .insert(acronymGlossaryTable)
+        .values({ acronym, fullForm, seeded: true })
+        .onConflictDoNothing({ target: acronymGlossaryTable.acronym });
+    }
+    const count = await db.select({ id: acronymGlossaryTable.id }).from(acronymGlossaryTable);
+    logger.info({ total: count.length, attempted: entries.length }, "Acronym glossary seeded");
+  } catch (err) {
+    logger.warn({ err }, "Failed to seed acronym glossary, will use hardcoded fallback");
+  }
+}
+
+export async function upsertAcronymsForDocument(
+  acronyms: Map<string, string>,
+  documentId: number,
+): Promise<void> {
+  for (const [acronym, fullForm] of acronyms) {
+    const [row] = await db
+      .insert(acronymGlossaryTable)
+      .values({ acronym, fullForm, seeded: false })
+      .onConflictDoNothing({ target: acronymGlossaryTable.acronym })
+      .returning({ id: acronymGlossaryTable.id });
+
+    let glossaryId: number;
+    if (row) {
+      glossaryId = row.id;
+    } else {
+      const existing = await db
+        .select({ id: acronymGlossaryTable.id })
+        .from(acronymGlossaryTable)
+        .where(eq(acronymGlossaryTable.acronym, acronym))
+        .limit(1);
+      if (existing.length === 0) continue;
+      glossaryId = existing[0].id;
+    }
+
+    await db
+      .insert(acronymDocumentSourcesTable)
+      .values({ glossaryId, documentId })
+      .onConflictDoNothing();
+  }
+  invalidateAcronymCache();
+}
+
+export async function removeAcronymsForDocument(documentId: number): Promise<void> {
+  try {
+    await db
+      .delete(acronymDocumentSourcesTable)
+      .where(eq(acronymDocumentSourcesTable.documentId, documentId));
+
+    await db.execute(sql`
+      DELETE FROM acronym_glossary
+      WHERE seeded = false
+        AND id NOT IN (
+          SELECT glossary_id FROM acronym_document_sources
+        )
+    `);
+
+    invalidateAcronymCache();
+  } catch (err) {
+    logger.warn({ err, documentId }, "Failed to clean up acronyms for deleted document, proceeding with deletion");
+  }
+}
+
+export async function getAcronymGlossary(): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (cachedGlossary && now - cacheTimestamp < CACHE_TTL_MS) {
+    return cachedGlossary;
+  }
+
+  try {
+    const rows = await db.select().from(acronymGlossaryTable);
+    const glossary: Record<string, string> = {};
+    for (const row of rows) {
+      glossary[row.acronym] = row.fullForm;
+    }
+    if (Object.keys(glossary).length > 0) {
+      cachedGlossary = glossary;
+      cacheTimestamp = now;
+      return glossary;
+    }
+  } catch (err) {
+    logger.warn({ err }, "Failed to load acronym glossary from DB, using hardcoded fallback");
+  }
+
+  cachedGlossary = { ...HARDCODED_ACRONYMS };
+  cacheTimestamp = now;
+  return cachedGlossary;
+}
+
+export function invalidateAcronymCache(): void {
+  cachedGlossary = null;
+  cacheTimestamp = 0;
+}
+
+export async function expandAcronyms(query: string): Promise<string> {
+  const glossary = await getAcronymGlossary();
   const words = query.trim().split(/\s+/);
 
   const expansions: string[] = [];
   for (const word of words) {
-    const clean = word.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    if (ACRONYM_GLOSSARY[clean]) {
-      expansions.push(ACRONYM_GLOSSARY[clean]);
+    const clean = word.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    if (glossary[clean]) {
+      expansions.push(glossary[clean]);
     }
   }
 
   if (expansions.length > 0) {
-    return `${query.trim()} ${expansions.join(' ')}`;
+    return `${query.trim()} ${expansions.join(" ")}`;
   }
 
   return query.trim();

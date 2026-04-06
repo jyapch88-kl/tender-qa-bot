@@ -24,7 +24,7 @@ A secure AI-powered tender documentation Q&A system. Respondents self-register, 
 - Self-registration with admin approval gate (first user auto-becomes admin)
 - Document upload (.docx, .xlsx, .zip with multiple files)
 - Semantic vector search (pgvector + OpenAI text-embedding-3-small, 1536d, HNSW index) with FTS fallback
-- Acronym glossary (126 auto-extracted acronyms) — expands acronym queries in both FTS and semantic search (e.g., "VOC" → also searches "Validation of Competency")
+- Dynamic acronym glossary (DB-backed `acronym_glossary` table) — auto-extracts acronyms from uploaded documents; seeded with 123 initial entries; cached in-memory with 60s TTL; expands acronym queries in both FTS and semantic search (e.g., "VOC" → also searches "Validation of Competency")
 - Streaming AI responses via SSE (gpt-4.1 chat completions)
 - Chapter/section citations in AI responses with clickable source previews
 - Conversation history management

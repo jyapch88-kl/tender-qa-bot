@@ -12,7 +12,7 @@ import { requireApproved } from "../middlewares/requireAuth";
 import { openai } from "../lib/openai";
 import { generateEmbedding } from "../lib/embeddings";
 import { logger } from "../lib/logger";
-import { ACRONYM_GLOSSARY, expandAcronyms } from "../lib/acronymGlossary";
+import { getAcronymGlossary, expandAcronyms } from "../lib/acronymGlossary";
 
 function extractRows<T>(result: unknown): T[] {
   if (Array.isArray(result)) return result as T[];
@@ -159,7 +159,8 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
 
   const executeFtsFallback = async (query: string): Promise<ChunkRow[]> => {
     const cleaned = stripConversationalPrefixes(query);
-    const expanded = expandAcronyms(cleaned);
+    const expanded = await expandAcronyms(cleaned);
+    const glossary = await getAcronymGlossary();
     const searchTerms = expanded !== cleaned
       ? [expanded, cleaned]
       : [cleaned];
@@ -176,7 +177,7 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
     if (cleaned.includes(' ')) {
       const words = cleaned.split(/\s+/).filter(w => w.length > 1);
       for (const word of words) {
-        const acronymFull = ACRONYM_GLOSSARY[word.toUpperCase()];
+        const acronymFull = glossary[word.toUpperCase()];
         if (acronymFull) {
           const results = await executeFtsSearch(acronymFull);
           if (results.length > 0) {
@@ -192,7 +193,7 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
       }
     }
 
-    const acronymFull = ACRONYM_GLOSSARY[cleaned.toUpperCase()];
+    const acronymFull = glossary[cleaned.toUpperCase()];
     if (acronymFull) {
       const likeResult = await db.execute<ChunkRow>(sql`
         SELECT dc.id, dc.content, dc.chapter_number, dc.chapter_title, td.file_name, 1.0 AS rank
@@ -256,7 +257,7 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
   };
 
   try {
-    const expandedQuery = expandAcronyms(content.trim());
+    const expandedQuery = await expandAcronyms(content.trim());
     const queryEmbedding = await generateEmbedding(expandedQuery);
     const vecStr = `[${queryEmbedding.join(",")}]`;
     const semanticResult = await db.execute<ChunkRow>(sql`

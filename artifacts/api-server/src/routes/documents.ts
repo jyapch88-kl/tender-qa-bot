@@ -6,6 +6,8 @@ import { eq, sql, isNull } from "drizzle-orm";
 import { requireAdmin } from "../middlewares/requireAuth";
 import { parseUploadedFile, createChunks } from "../lib/fileParser";
 import { generateEmbedding, generateEmbeddings } from "../lib/embeddings";
+import { extractAcronymsFromChunks } from "../lib/acronymExtractor";
+import { upsertAcronymsForDocument, removeAcronymsForDocument } from "../lib/acronymGlossary";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -113,6 +115,16 @@ router.post(
           }
         }
 
+        try {
+          const acronyms = extractAcronymsFromChunks(chunks);
+          if (acronyms.size > 0) {
+            await upsertAcronymsForDocument(acronyms, doc.id);
+            logger.info({ docId: doc.id, acronymsFound: acronyms.size }, "Acronyms extracted from uploaded document");
+          }
+        } catch (acronymErr) {
+          logger.warn({ err: acronymErr, docId: doc.id }, "Failed to extract acronyms from document");
+        }
+
         insertedDocs.push(doc);
       }
 
@@ -205,6 +217,7 @@ router.post("/admin/documents/backfill-embeddings", requireAdmin, async (_req, r
 
 router.delete("/documents/:id", requireAdmin, async (req, res): Promise<void> => {
   const id = parseInt(req.params["id"] as string, 10);
+  await removeAcronymsForDocument(id);
   await db.delete(documentChunksTable).where(eq(documentChunksTable.documentId, id));
   await db.delete(tenderDocumentsTable).where(eq(tenderDocumentsTable.id, id));
   res.status(204).end();
