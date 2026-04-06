@@ -108,43 +108,55 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
 
   const searchQuery = content
     .trim()
-    .replace(/^(tell\s+me\s+(about|regarding|on)\s+|what\s+(is|are|about)\s+|how\s+(does|do|is|are|can|to)\s+|explain\s+(to\s+me\s+)?(about\s+)?|describe\s+(the\s+)?|can\s+you\s+(tell|explain|describe)\s+(me\s+)?(about\s+)?(the\s+)?|i\s+want\s+to\s+know\s+(about\s+)?|please\s+|could\s+you\s+|i\s+would\s+like\s+to\s+know\s+(about\s+)?|give\s+me\s+(details?\s+)?(about\s+|on\s+|regarding\s+)?|what\s+do\s+you\s+know\s+about\s+)/gi, '')
+    .replace(/^(tell\s+me\s+(about|regarding|on)\s+|what\s+(is|are|does|do|about)\s+(the\s+)?(meaning\s+of\s+)?|how\s+(does|do|is|are|can|to)\s+|explain\s+(to\s+me\s+)?(about\s+)?|describe\s+(the\s+)?|define\s+(the\s+)?|can\s+you\s+(tell|explain|describe|define)\s+(me\s+)?(about\s+)?(the\s+)?|i\s+want\s+to\s+know\s+(about\s+)?|please\s+|could\s+you\s+|i\s+would\s+like\s+to\s+know\s+(about\s+)?|give\s+me\s+(details?\s+)?(about\s+|on\s+|regarding\s+)?|what\s+do\s+you\s+know\s+about\s+)/gi, '')
+    .replace(/\s+(mean|means|meaning|stand\s+for|stands\s+for|refer\s+to|refers\s+to)(\s+in\s+.+)?[?!.]*$/gi, '')
     .replace(/[?!.]+$/g, '')
     .trim() || content.trim();
 
-  let relevantChunks: {
+  type ChunkRow = {
     id: number;
     content: string;
     chapter_number: string | null;
     chapter_title: string | null;
     file_name: string;
     rank: number;
-  }[] = [];
+  };
 
-  try {
-    const result = await db.execute<{
-      id: number;
-      content: string;
-      chapter_number: string | null;
-      chapter_title: string | null;
-      file_name: string;
-      rank: number;
-    }>(sql`
+  let relevantChunks: ChunkRow[] = [];
+
+  const executeSearch = async (query: string): Promise<ChunkRow[]> => {
+    const result = await db.execute<ChunkRow>(sql`
       SELECT 
         dc.id,
         dc.content,
         dc.chapter_number,
         dc.chapter_title,
         td.file_name,
-        ts_rank(dc.search_vector, plainto_tsquery('english', ${searchQuery})) AS rank
+        ts_rank(dc.search_vector, plainto_tsquery('english', ${query})) AS rank
       FROM document_chunks dc
       INNER JOIN tender_documents td ON td.id = dc.document_id
       WHERE dc.search_vector IS NOT NULL
-        AND dc.search_vector @@ plainto_tsquery('english', ${searchQuery})
+        AND dc.search_vector @@ plainto_tsquery('english', ${query})
       ORDER BY rank DESC
       LIMIT 8
     `);
-    relevantChunks = Array.isArray(result) ? result : (result as any).rows ?? [];
+    return Array.isArray(result) ? result : (result as any).rows ?? [];
+  };
+
+  try {
+    relevantChunks = await executeSearch(searchQuery);
+
+    if (relevantChunks.length === 0 && searchQuery.includes(' ')) {
+      const words = searchQuery.split(/\s+/).filter(w => w.length > 1);
+      for (const word of words) {
+        relevantChunks = await executeSearch(word);
+        if (relevantChunks.length > 0) {
+          logger.info({ searchQuery, fallbackTerm: word, chunksFound: relevantChunks.length }, "Fallback search hit");
+          break;
+        }
+      }
+    }
+
     logger.info({ searchQuery, chunksFound: relevantChunks.length }, "Search completed");
   } catch (err) {
     logger.error({ err, searchQuery }, "Full-text search failed");
