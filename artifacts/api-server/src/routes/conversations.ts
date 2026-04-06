@@ -201,21 +201,25 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
       INNER JOIN tender_documents td ON td.id = dc.document_id
       WHERE dc.embedding IS NOT NULL
       ORDER BY dc.embedding <=> ${vecStr}::vector
-      LIMIT 8
+      LIMIT 12
     `);
-    relevantChunks = extractRows<ChunkRow>(semanticResult).filter(c => c.rank > 0.3);
+    relevantChunks = extractRows<ChunkRow>(semanticResult).filter(c => c.rank > 0.2);
     logger.info({ query: content.trim(), chunksFound: relevantChunks.length }, "Semantic search completed");
   } catch (err) {
     logger.warn({ err }, "Semantic search failed, falling back to FTS");
   }
 
-  if (relevantChunks.length === 0) {
+  if (relevantChunks.length < 3) {
     try {
-      relevantChunks = await executeFtsFallback(content.trim());
-      logger.info({ query: content.trim(), chunksFound: relevantChunks.length }, "FTS fallback search completed");
+      const ftsChunks = await executeFtsFallback(content.trim());
+      if (ftsChunks.length > 0) {
+        const existingIds = new Set(relevantChunks.map(c => c.id));
+        const newChunks = ftsChunks.filter(c => !existingIds.has(c.id));
+        relevantChunks = [...relevantChunks, ...newChunks].slice(0, 10);
+        logger.info({ query: content.trim(), chunksFound: relevantChunks.length }, "Supplemented with FTS results");
+      }
     } catch (err) {
-      logger.error({ err }, "FTS search failed");
-      relevantChunks = [];
+      logger.error({ err }, "FTS supplementary search failed");
     }
   }
 
