@@ -172,16 +172,35 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
       }
     }
 
-    const likeResult = await db.execute<ChunkRow>(sql`
+    const isShortTerm = cleaned.length <= 5 && /^[A-Za-z]+$/.test(cleaned);
+    const likePattern = isShortTerm
+      ? `%(${cleaned.toUpperCase()})%`
+      : `%${cleaned}%`;
+
+    let likeResult = await db.execute<ChunkRow>(sql`
       SELECT dc.id, dc.content, dc.chapter_number, dc.chapter_title, td.file_name, 1.0 AS rank
       FROM document_chunks dc
       INNER JOIN tender_documents td ON td.id = dc.document_id
-      WHERE dc.content ILIKE ${'%' + cleaned + '%'}
+      WHERE dc.content ILIKE ${likePattern}
       LIMIT 8
     `);
-    const likeRows = extractRows<ChunkRow>(likeResult);
+    let likeRows = extractRows<ChunkRow>(likeResult);
+
+    if (likeRows.length === 0 && isShortTerm) {
+      likeResult = await db.execute<ChunkRow>(sql`
+        SELECT dc.id, dc.content, dc.chapter_number, dc.chapter_title, td.file_name, 1.0 AS rank
+        FROM document_chunks dc
+        INNER JOIN tender_documents td ON td.id = dc.document_id
+        WHERE dc.content ILIKE ${'% ' + cleaned.toUpperCase() + ' %'}
+           OR dc.content ILIKE ${'% ' + cleaned.toUpperCase() + ')%'}
+           OR dc.content ILIKE ${'%(' + cleaned.toUpperCase() + '%'}
+        LIMIT 8
+      `);
+      likeRows = extractRows<ChunkRow>(likeResult);
+    }
+
     if (likeRows.length > 0) {
-      logger.info({ query: cleaned, chunksFound: likeRows.length }, "ILIKE fallback hit");
+      logger.info({ query: cleaned, pattern: likePattern, chunksFound: likeRows.length }, "ILIKE fallback hit");
     }
     return likeRows;
   };
@@ -203,24 +222,30 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
       ORDER BY dc.embedding <=> ${vecStr}::vector
       LIMIT 12
     `);
-    relevantChunks = extractRows<ChunkRow>(semanticResult).filter(c => c.rank > 0.2);
-    logger.info({ query: content.trim(), chunksFound: relevantChunks.length }, "Semantic search completed");
+    const semanticRows = extractRows<ChunkRow>(semanticResult);
+    relevantChunks = semanticRows.filter(c => c.rank > 0.2);
+    logger.info({
+      query: content.trim(),
+      chunksFound: relevantChunks.length,
+      chunkIds: relevantChunks.map(c => c.id),
+      topRanks: semanticRows.slice(0, 5).map(c => ({ id: c.id, rank: c.rank })),
+    }, "Semantic search completed");
   } catch (err) {
     logger.warn({ err }, "Semantic search failed, falling back to FTS");
   }
 
-  if (relevantChunks.length < 3) {
-    try {
-      const ftsChunks = await executeFtsFallback(content.trim());
-      if (ftsChunks.length > 0) {
-        const existingIds = new Set(relevantChunks.map(c => c.id));
-        const newChunks = ftsChunks.filter(c => !existingIds.has(c.id));
+  try {
+    const ftsChunks = await executeFtsFallback(content.trim());
+    if (ftsChunks.length > 0) {
+      const existingIds = new Set(relevantChunks.map(c => c.id));
+      const newChunks = ftsChunks.filter(c => !existingIds.has(c.id));
+      if (newChunks.length > 0) {
         relevantChunks = [...relevantChunks, ...newChunks].slice(0, 10);
-        logger.info({ query: content.trim(), chunksFound: relevantChunks.length }, "Supplemented with FTS results");
+        logger.info({ query: content.trim(), addedFts: newChunks.length, totalChunks: relevantChunks.length }, "FTS results merged");
       }
-    } catch (err) {
-      logger.error({ err }, "FTS supplementary search failed");
     }
+  } catch (err) {
+    logger.error({ err }, "FTS supplementary search failed");
   }
 
   const contextBlock =
