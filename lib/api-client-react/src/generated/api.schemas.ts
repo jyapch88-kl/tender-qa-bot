@@ -312,3 +312,9 @@ export type BackfillChapters200 = {
   total: number;
   message: string;
 };
+
+export type BackfillEmbeddings200 = {
+  processed: number;
+  total: number;
+  message: string;
+};

@@ -9,6 +9,25 @@ const tsvector = customType<{ data: string }>({
   },
 });
 
+const vector = customType<{ data: number[] }>({
+  dataType() {
+    return "vector(1536)";
+  },
+  toDriver(value: number[]): string {
+    return `[${value.join(",")}]`;
+  },
+  fromDriver(value: unknown): number[] {
+    if (typeof value === "string") {
+      return value
+        .replace(/^\[/, "")
+        .replace(/\]$/, "")
+        .split(",")
+        .map(Number);
+    }
+    return value as number[];
+  },
+});
+
 export const documentChunksTable = pgTable("document_chunks", {
   id: serial("id").primaryKey(),
   documentId: integer("document_id")
@@ -19,11 +38,13 @@ export const documentChunksTable = pgTable("document_chunks", {
   chapterNumber: text("chapter_number"),
   chapterTitle: text("chapter_title"),
   searchVector: tsvector("search_vector"),
+  embedding: vector("embedding"),
 });
 
 export const insertDocumentChunkSchema = createInsertSchema(documentChunksTable).omit({
   id: true,
   searchVector: true,
+  embedding: true,
 });
 
 export type InsertDocumentChunk = z.infer<typeof insertDocumentChunkSchema>;

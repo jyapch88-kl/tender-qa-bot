@@ -11,6 +11,15 @@ import { eq, sql, desc } from "drizzle-orm";
 import { requireApproved } from "../middlewares/requireAuth";
 import { openai } from "../lib/openai";
 import { logger } from "../lib/logger";
+import { generateEmbedding } from "../lib/embeddings";
+
+function extractRows<T>(result: unknown): T[] {
+  if (Array.isArray(result)) return result as T[];
+  if (result && typeof result === "object" && "rows" in result && Array.isArray((result as { rows: T[] }).rows)) {
+    return (result as { rows: T[] }).rows;
+  }
+  return [];
+}
 
 const router = Router();
 
@@ -106,14 +115,6 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
     content,
   });
 
-  const searchQuery = content
-    .trim()
-    .replace(/^(tell\s+me\s+(about|regarding|on)\s+(the\s+)?|what\s+(is|are|does|do|about)\s+(the\s+)?(meaning\s+of\s+)?|how\s+(does|do|is|are|can|to)\s+|explain\s+(to\s+me\s+)?(about\s+)?(the\s+)?|describe\s+(the\s+)?|define\s+(the\s+)?|can\s+you\s+(tell|explain|describe|define)\s+(me\s+)?(about\s+)?(the\s+)?|i\s+want\s+to\s+know\s+(about\s+)?(the\s+)?|please\s+|could\s+you\s+|i\s+would\s+like\s+to\s+know\s+(about\s+)?(the\s+)?|give\s+me\s+(details?\s+)?(about\s+|on\s+|regarding\s+)?(the\s+)?|what\s+do\s+you\s+know\s+about\s+(the\s+)?|are\s+there\s+(any\s+)?|is\s+there\s+(a|an|any)\s+)/gi, '')
-    .replace(/\s+(mean|means|meaning|stand\s+for|stands\s+for|refer\s+to|refers\s+to)(\s+in\s+.+)?[?!.]*$/gi, '')
-    .replace(/[?!.]+$/g, '')
-    .replace(/^the\s+/i, '')
-    .trim() || content.trim();
-
   type ChunkRow = {
     id: number;
     content: string;
@@ -124,8 +125,32 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
   };
 
   let relevantChunks: ChunkRow[] = [];
+  const SIMILARITY_THRESHOLD = 0.25;
 
-  const executeSearch = async (query: string): Promise<ChunkRow[]> => {
+  const executeFtsFallback = async (query: string): Promise<ChunkRow[]> => {
+    const searchQuery = query.replace(/[?!.]+$/g, '').trim();
+    const ftsResult = await db.execute<ChunkRow>(sql`
+      SELECT 
+        dc.id,
+        dc.content,
+        dc.chapter_number,
+        dc.chapter_title,
+        td.file_name,
+        ts_rank(dc.search_vector, plainto_tsquery('english', ${searchQuery})) AS rank
+      FROM document_chunks dc
+      INNER JOIN tender_documents td ON td.id = dc.document_id
+      WHERE dc.search_vector IS NOT NULL
+        AND dc.search_vector @@ plainto_tsquery('english', ${searchQuery})
+      ORDER BY rank DESC
+      LIMIT 8
+    `);
+    return extractRows<ChunkRow>(ftsResult);
+  };
+
+  try {
+    const queryEmbedding = await generateEmbedding(content.trim());
+    const embeddingStr = `[${queryEmbedding.join(",")}]`;
+
     const result = await db.execute<ChunkRow>(sql`
       SELECT 
         dc.id,
@@ -133,55 +158,38 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
         dc.chapter_number,
         dc.chapter_title,
         td.file_name,
-        ts_rank(dc.search_vector, plainto_tsquery('english', ${query})) AS rank
+        (1 - (dc.embedding <=> ${embeddingStr}::vector)) AS rank
       FROM document_chunks dc
       INNER JOIN tender_documents td ON td.id = dc.document_id
-      WHERE dc.search_vector IS NOT NULL
-        AND dc.search_vector @@ plainto_tsquery('english', ${query})
-      ORDER BY rank DESC
+      WHERE dc.embedding IS NOT NULL
+      ORDER BY dc.embedding <=> ${embeddingStr}::vector
       LIMIT 8
     `);
-    return Array.isArray(result) ? result : (result as any).rows ?? [];
-  };
 
-  try {
-    relevantChunks = await executeSearch(searchQuery);
+    const rows = extractRows<ChunkRow>(result);
+    relevantChunks = rows.filter((r: ChunkRow) => r.rank >= SIMILARITY_THRESHOLD);
 
-    if (relevantChunks.length === 0 && searchQuery.includes(' ')) {
-      const words = searchQuery.split(/\s+/).filter(w => w.length > 1);
-      for (const word of words) {
-        relevantChunks = await executeSearch(word);
-        if (relevantChunks.length > 0) {
-          logger.info({ searchQuery, fallbackTerm: word, chunksFound: relevantChunks.length }, "Fallback word search hit");
-          break;
-        }
-      }
-    }
+    logger.info({ query: content.trim(), chunksFound: relevantChunks.length }, "Semantic search completed");
 
     if (relevantChunks.length === 0) {
-      const likeResult = await db.execute<ChunkRow>(sql`
-        SELECT 
-          dc.id,
-          dc.content,
-          dc.chapter_number,
-          dc.chapter_title,
-          td.file_name,
-          1.0 AS rank
-        FROM document_chunks dc
-        INNER JOIN tender_documents td ON td.id = dc.document_id
-        WHERE dc.content ILIKE ${'%' + searchQuery + '%'}
-        LIMIT 8
-      `);
-      relevantChunks = Array.isArray(likeResult) ? likeResult : (likeResult as any).rows ?? [];
-      if (relevantChunks.length > 0) {
-        logger.info({ searchQuery, chunksFound: relevantChunks.length }, "ILIKE fallback search hit");
+      try {
+        relevantChunks = await executeFtsFallback(content.trim());
+        if (relevantChunks.length > 0) {
+          logger.info({ chunksFound: relevantChunks.length }, "FTS fallback after semantic returned no results");
+        }
+      } catch (ftsErr) {
+        logger.error({ ftsErr }, "FTS fallback after empty semantic also failed");
       }
     }
-
-    logger.info({ searchQuery, chunksFound: relevantChunks.length }, "Search completed");
   } catch (err) {
-    logger.error({ err, searchQuery }, "Full-text search failed");
-    relevantChunks = [];
+    logger.error({ err }, "Semantic search failed, falling back to FTS");
+
+    try {
+      relevantChunks = await executeFtsFallback(content.trim());
+    } catch (ftsErr) {
+      logger.error({ ftsErr }, "FTS fallback also failed");
+      relevantChunks = [];
+    }
   }
 
   const contextBlock =

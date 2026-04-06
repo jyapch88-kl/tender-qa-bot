@@ -13,7 +13,7 @@ A secure AI-powered tender documentation Q&A system. Respondents self-register, 
 - **API framework**: Express 5
 - **Database**: PostgreSQL + Drizzle ORM
 - **Auth**: Clerk (session cookies, `@clerk/express` backend, `@clerk/react` frontend)
-- **AI**: OpenAI gpt-4.1 via Replit AI Integrations (RAG with PostgreSQL full-text search)
+- **AI**: OpenAI gpt-4.1 via Replit AI Integrations (RAG with pgvector semantic search + FTS fallback)
 - **File parsing**: mammoth (.docx), xlsx (.xlsx), adm-zip (.zip)
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec → React Query hooks)
@@ -23,7 +23,7 @@ A secure AI-powered tender documentation Q&A system. Respondents self-register, 
 
 - Self-registration with admin approval gate (first user auto-becomes admin)
 - Document upload (.docx, .xlsx, .zip with multiple files)
-- PostgreSQL full-text search (GIN index on document_chunks.content)
+- Semantic vector search (pgvector + OpenAI text-embedding-3-small, 1536d, HNSW index) with FTS fallback
 - Streaming AI responses via SSE (gpt-4.1 chat completions)
 - Chapter/section citations in AI responses with clickable source previews
 - Conversation history management

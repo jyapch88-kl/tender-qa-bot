@@ -254,6 +254,16 @@ export const BackfillChaptersResponse = zod.object({
 });
 
 /**
+ * Processes existing document chunks in batches of 100, generating OpenAI embeddings for semantic search.
+ * @summary Generate embeddings for all chunks that don't have them yet
+ */
+export const BackfillEmbeddingsResponse = zod.object({
+  processed: zod.number(),
+  total: zod.number(),
+  message: zod.string(),
+});
+
+/**
  * @summary List conversations for the current user
  */
 export const ListConversationsResponseItem = zod.object({

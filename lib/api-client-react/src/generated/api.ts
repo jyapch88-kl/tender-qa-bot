@@ -20,6 +20,7 @@ import type {
   AdminStats,
   AiPerformance,
   BackfillChapters200,
+  BackfillEmbeddings200,
   Bookmark,
   BookmarkWithDetails,
   Conversation,
@@ -1361,6 +1362,88 @@ export const useBackfillChapters = <
   TContext
 > => {
   return useMutation(getBackfillChaptersMutationOptions(options));
+};
+
+/**
+ * Processes existing document chunks in batches of 100, generating OpenAI embeddings for semantic search.
+ * @summary Generate embeddings for all chunks that don't have them yet
+ */
+export const getBackfillEmbeddingsUrl = () => {
+  return `/api/admin/documents/backfill-embeddings`;
+};
+
+export const backfillEmbeddings = async (
+  options?: RequestInit,
+): Promise<BackfillEmbeddings200> => {
+  return customFetch<BackfillEmbeddings200>(getBackfillEmbeddingsUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getBackfillEmbeddingsMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof backfillEmbeddings>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof backfillEmbeddings>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["backfillEmbeddings"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof backfillEmbeddings>>,
+    void
+  > = () => {
+    return backfillEmbeddings(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type BackfillEmbeddingsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof backfillEmbeddings>>
+>;
+
+export type BackfillEmbeddingsMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Generate embeddings for all chunks that don't have them yet
+ */
+export const useBackfillEmbeddings = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof backfillEmbeddings>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof backfillEmbeddings>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getBackfillEmbeddingsMutationOptions(options));
 };
 
 /**
