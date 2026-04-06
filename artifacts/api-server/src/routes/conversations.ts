@@ -127,8 +127,17 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
   let relevantChunks: ChunkRow[] = [];
   const SIMILARITY_THRESHOLD = 0.25;
 
-  const executeFtsFallback = async (query: string): Promise<ChunkRow[]> => {
-    const searchQuery = query.replace(/[?!.]+$/g, '').trim();
+  const stripConversationalPrefixes = (q: string): string => {
+    return q
+      .trim()
+      .replace(/^(tell\s+me\s+(about|regarding|on)\s+(the\s+)?|what\s+(is|are|does|do|about)\s+(the\s+)?(meaning\s+of\s+)?|how\s+(does|do|is|are|can|to)\s+|explain\s+(to\s+me\s+)?(about\s+)?(the\s+)?|describe\s+(the\s+)?|define\s+(the\s+)?|can\s+you\s+(tell|explain|describe|define)\s+(me\s+)?(about\s+)?(the\s+)?|i\s+want\s+to\s+know\s+(about\s+)?(the\s+)?|please\s+|could\s+you\s+|i\s+would\s+like\s+to\s+know\s+(about\s+)?(the\s+)?|give\s+me\s+(details?\s+)?(about\s+|on\s+|regarding\s+)?(the\s+)?|what\s+do\s+you\s+know\s+about\s+(the\s+)?|are\s+there\s+(any\s+)?|is\s+there\s+(a|an|any)\s+)/gi, '')
+      .replace(/\s+(mean|means|meaning|stand\s+for|stands\s+for|refer\s+to|refers\s+to)(\s+in\s+.+)?[?!.]*$/gi, '')
+      .replace(/[?!.]+$/g, '')
+      .replace(/^the\s+/i, '')
+      .trim() || q.trim();
+  };
+
+  const executeFtsSearch = async (query: string): Promise<ChunkRow[]> => {
     const ftsResult = await db.execute<ChunkRow>(sql`
       SELECT 
         dc.id,
@@ -136,15 +145,46 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
         dc.chapter_number,
         dc.chapter_title,
         td.file_name,
-        ts_rank(dc.search_vector, plainto_tsquery('english', ${searchQuery})) AS rank
+        ts_rank(dc.search_vector, plainto_tsquery('english', ${query})) AS rank
       FROM document_chunks dc
       INNER JOIN tender_documents td ON td.id = dc.document_id
       WHERE dc.search_vector IS NOT NULL
-        AND dc.search_vector @@ plainto_tsquery('english', ${searchQuery})
+        AND dc.search_vector @@ plainto_tsquery('english', ${query})
       ORDER BY rank DESC
       LIMIT 8
     `);
     return extractRows<ChunkRow>(ftsResult);
+  };
+
+  const executeFtsFallback = async (query: string): Promise<ChunkRow[]> => {
+    const cleaned = stripConversationalPrefixes(query);
+
+    let results = await executeFtsSearch(cleaned);
+    if (results.length > 0) return results;
+
+    if (cleaned.includes(' ')) {
+      const words = cleaned.split(/\s+/).filter(w => w.length > 1);
+      for (const word of words) {
+        results = await executeFtsSearch(word);
+        if (results.length > 0) {
+          logger.info({ query: cleaned, fallbackTerm: word, chunksFound: results.length }, "FTS word fallback hit");
+          return results;
+        }
+      }
+    }
+
+    const likeResult = await db.execute<ChunkRow>(sql`
+      SELECT dc.id, dc.content, dc.chapter_number, dc.chapter_title, td.file_name, 1.0 AS rank
+      FROM document_chunks dc
+      INNER JOIN tender_documents td ON td.id = dc.document_id
+      WHERE dc.content ILIKE ${'%' + cleaned + '%'}
+      LIMIT 8
+    `);
+    const likeRows = extractRows<ChunkRow>(likeResult);
+    if (likeRows.length > 0) {
+      logger.info({ query: cleaned, chunksFound: likeRows.length }, "ILIKE fallback hit");
+    }
+    return likeRows;
   };
 
   try {
