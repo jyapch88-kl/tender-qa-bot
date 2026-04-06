@@ -6,7 +6,6 @@ import { eq, sql, isNull } from "drizzle-orm";
 import { requireAdmin } from "../middlewares/requireAuth";
 import { parseUploadedFile, createChunks } from "../lib/fileParser";
 import { logger } from "../lib/logger";
-import { generateEmbeddings } from "../lib/embeddings";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
@@ -79,29 +78,17 @@ router.post(
           .returning();
 
         if (chunks.length > 0) {
-          let embeddings: number[][] = [];
-          try {
-            embeddings = await generateEmbeddings(chunks.map((c) => c.content));
-          } catch (err) {
-            logger.error({ err, fileName }, "Failed to generate embeddings during upload, inserting without them");
-          }
-
           for (let i = 0; i < chunks.length; i++) {
             const c = chunks[i];
-            const embeddingVal = embeddings[i]
-              ? `[${embeddings[i].join(",")}]`
-              : null;
-
             await db.execute(sql`
-              INSERT INTO document_chunks (document_id, chunk_index, content, chapter_number, chapter_title, search_vector, embedding)
+              INSERT INTO document_chunks (document_id, chunk_index, content, chapter_number, chapter_title, search_vector)
               VALUES (
                 ${doc.id},
                 ${c.chunkIndex},
                 ${c.content},
                 ${chapterNumber},
                 ${chapterTitle},
-                to_tsvector('english', ${c.content}),
-                ${embeddingVal}::vector
+                to_tsvector('english', ${c.content})
               )
             `);
           }
@@ -165,45 +152,7 @@ router.post("/admin/documents/backfill-chapters", requireAdmin, async (_req, res
 });
 
 router.post("/admin/documents/backfill-embeddings", requireAdmin, async (_req, res): Promise<void> => {
-  try {
-    const chunks = await db.execute<{ id: number; content: string }>(sql`
-      SELECT id, content FROM document_chunks WHERE embedding IS NULL ORDER BY id
-    `);
-
-    const rows = extractRows<{ id: number; content: string }>(chunks);
-
-    if (rows.length === 0) {
-      res.json({ processed: 0, total: 0, message: "All chunks already have embeddings" });
-      return;
-    }
-
-    const BATCH_SIZE = 100;
-    let processed = 0;
-
-    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
-      const batch = rows.slice(i, i + BATCH_SIZE);
-      const texts = batch.map((r: { content: string }) => r.content);
-
-      const embeddings = await generateEmbeddings(texts);
-
-      for (let j = 0; j < batch.length; j++) {
-        const embeddingStr = `[${embeddings[j].join(",")}]`;
-        await db.execute(sql`
-          UPDATE document_chunks SET embedding = ${embeddingStr}::vector WHERE id = ${batch[j].id}
-        `);
-      }
-
-      processed += batch.length;
-      logger.info({ processed, total: rows.length }, "Embedding backfill progress");
-    }
-
-    logger.info({ processed, total: rows.length }, "Embedding backfill complete");
-    res.json({ processed, total: rows.length, message: `Generated embeddings for ${processed} chunks` });
-  } catch (err: unknown) {
-    logger.error({ err }, "Embedding backfill failed");
-    const message = err instanceof Error ? err.message : "Unknown error";
-    res.status(500).json({ error: message });
-  }
+  res.json({ processed: 0, total: 0, message: "Embedding generation is not available. The system uses full-text search which works automatically." });
 });
 
 router.delete("/documents/:id", requireAdmin, async (req, res): Promise<void> => {

@@ -11,7 +11,6 @@ import { eq, sql, desc } from "drizzle-orm";
 import { requireApproved } from "../middlewares/requireAuth";
 import { openai } from "../lib/openai";
 import { logger } from "../lib/logger";
-import { generateEmbedding } from "../lib/embeddings";
 
 function extractRows<T>(result: unknown): T[] {
   if (Array.isArray(result)) return result as T[];
@@ -125,7 +124,6 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
   };
 
   let relevantChunks: ChunkRow[] = [];
-  const SIMILARITY_THRESHOLD = 0.25;
 
   const stripConversationalPrefixes = (q: string): string => {
     return q
@@ -188,48 +186,11 @@ router.post("/conversations/:id/messages", requireApproved, async (req, res): Pr
   };
 
   try {
-    const queryEmbedding = await generateEmbedding(content.trim());
-    const embeddingStr = `[${queryEmbedding.join(",")}]`;
-
-    const result = await db.execute<ChunkRow>(sql`
-      SELECT 
-        dc.id,
-        dc.content,
-        dc.chapter_number,
-        dc.chapter_title,
-        td.file_name,
-        (1 - (dc.embedding <=> ${embeddingStr}::vector)) AS rank
-      FROM document_chunks dc
-      INNER JOIN tender_documents td ON td.id = dc.document_id
-      WHERE dc.embedding IS NOT NULL
-      ORDER BY dc.embedding <=> ${embeddingStr}::vector
-      LIMIT 8
-    `);
-
-    const rows = extractRows<ChunkRow>(result);
-    relevantChunks = rows.filter((r: ChunkRow) => r.rank >= SIMILARITY_THRESHOLD);
-
-    logger.info({ query: content.trim(), chunksFound: relevantChunks.length }, "Semantic search completed");
-
-    if (relevantChunks.length === 0) {
-      try {
-        relevantChunks = await executeFtsFallback(content.trim());
-        if (relevantChunks.length > 0) {
-          logger.info({ chunksFound: relevantChunks.length }, "FTS fallback after semantic returned no results");
-        }
-      } catch (ftsErr) {
-        logger.error({ ftsErr }, "FTS fallback after empty semantic also failed");
-      }
-    }
+    relevantChunks = await executeFtsFallback(content.trim());
+    logger.info({ query: content.trim(), chunksFound: relevantChunks.length }, "FTS search completed");
   } catch (err) {
-    logger.error({ err }, "Semantic search failed, falling back to FTS");
-
-    try {
-      relevantChunks = await executeFtsFallback(content.trim());
-    } catch (ftsErr) {
-      logger.error({ ftsErr }, "FTS fallback also failed");
-      relevantChunks = [];
-    }
+    logger.error({ err }, "FTS search failed");
+    relevantChunks = [];
   }
 
   const contextBlock =

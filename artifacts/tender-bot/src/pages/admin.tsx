@@ -12,7 +12,6 @@ import {
   useUploadDocument,
   useDeleteDocument,
   useBackfillChapters,
-  useBackfillEmbeddings,
   ListUsersStatus
 } from "@workspace/api-client-react";
 import { format } from "date-fns";
@@ -51,7 +50,6 @@ export default function Admin() {
   const uploadDoc = useUploadDocument();
   const deleteDoc = useDeleteDocument();
   const backfillChapters = useBackfillChapters();
-  const backfillEmbeddings = useBackfillEmbeddings();
 
   // Document Upload State
   const [file, setFile] = useState<File | null>(null);
@@ -137,16 +135,6 @@ export default function Admin() {
     });
   };
 
-  const handleBackfillEmbeddings = () => {
-    backfillEmbeddings.mutate(undefined, {
-      onSuccess: (result) => {
-        toast({ title: "Embeddings generated", description: result.message });
-      },
-      onError: (err: Error) => {
-        toast({ title: "Embedding backfill failed", description: err?.message || "An error occurred", variant: "destructive" });
-      }
-    });
-  };
 
   return (
     <div className="flex-1 overflow-auto p-6 md:p-10 bg-muted/10">
@@ -377,26 +365,6 @@ export default function Admin() {
               </div>
             )}
 
-            <div className="flex items-center justify-between p-4 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg">
-              <div>
-                <p className="text-sm font-medium text-blue-800 dark:text-blue-200">
-                  Semantic Search Embeddings
-                </p>
-                <p className="text-xs text-blue-600 dark:text-blue-400 mt-0.5">
-                  Generate vector embeddings for document chunks to enable AI-powered semantic search.
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleBackfillEmbeddings}
-                disabled={backfillEmbeddings.isPending}
-                data-testid="btn-backfill-embeddings"
-                className="border-blue-300 dark:border-blue-700 hover:bg-blue-100 dark:hover:bg-blue-900/50"
-              >
-                {backfillEmbeddings.isPending ? "Generating..." : "Generate Embeddings"}
-              </Button>
-            </div>
 
             <div className="rounded-md border bg-card overflow-hidden">
               <Table>
