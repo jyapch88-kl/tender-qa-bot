@@ -329,6 +329,8 @@ When citing information, always reference the exact chapter or section label sho
 If the answer cannot be found in the provided context, clearly state that the information is not available in the tender documents. 
 Do not speculate or provide information beyond what is in the documents.
 
+IMPORTANT: When the user asks about the number of people, team size, headcount, staffing, or personnel, do NOT simply say "not specified" if there is no single total number. Instead, carefully examine the context for all specific roles, positions, or titles mentioned (e.g., Product Director, Product Manager, Authority's Representative, Scrum Master, etc.) and list every role you find. Count them up and present the total. Always be thorough — enumerate every distinct role mentioned in the provided context.
+
 MANDATORY FORMAT: Your response MUST begin with a confidence line as the very first line, using this exact format (no other text on that line):
 CONFIDENCE: HIGH
 or
