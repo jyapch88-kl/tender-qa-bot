@@ -449,6 +449,7 @@ ${contextBlock}
             role: m.role as "user" | "assistant",
             content: m.content,
           })),
+          { role: "user", content: content.trim() },
           { role: "assistant", content: fullContent },
         ],
         temperature: 0.7,
