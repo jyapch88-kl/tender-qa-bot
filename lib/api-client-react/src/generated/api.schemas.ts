@@ -191,6 +191,19 @@ export interface AiPerformance {
   totalQueries: number;
 }
 
+export interface RecentQuestion {
+  id: number;
+  content: string;
+  userEmail: string;
+  /** @nullable */
+  firstName: string | null;
+  /** @nullable */
+  lastName: string | null;
+  createdAt: string;
+  /** @nullable */
+  conversationTitle: string | null;
+}
+
 export interface Bookmark {
   id: number;
   userId: number;

@@ -5,6 +5,7 @@ import {
   useGetTopDocuments,
   useGetDocumentsByType,
   useGetAiPerformance,
+  useGetRecentQuestions,
   type GetUsageOverTimeDays,
 } from "@workspace/api-client-react";
 import {
@@ -15,13 +16,26 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { MessageSquare, Clock, AlertTriangle, TrendingUp } from "lucide-react";
+import { MessageSquare, Clock, AlertTriangle, TrendingUp, History } from "lucide-react";
 
 const COLORS = ["#2563eb", "#16a34a", "#ea580c", "#8b5cf6", "#d946ef", "#0891b2"];
 
 function formatDate(dateStr: string) {
   const d = new Date(dateStr);
   return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+function formatTimeAgo(date: Date): string {
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  if (diffMins < 1) return "Just now";
+  if (diffMins < 60) return `${diffMins}m ago`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return `${date.getMonth() + 1}/${date.getDate()}`;
 }
 
 export default function AnalyticsDashboard() {
@@ -32,6 +46,7 @@ export default function AnalyticsDashboard() {
   const { data: topDocs, isLoading: loadingTopDocs } = useGetTopDocuments({ days });
   const { data: docsByType } = useGetDocumentsByType({ days });
   const { data: aiPerf, isLoading: loadingAi } = useGetAiPerformance({ days });
+  const { data: recentQuestions, isLoading: loadingRecent } = useGetRecentQuestions();
 
   const totalQuestions = usage?.questionsPerDay?.reduce((s, d) => s + d.count, 0) ?? 0;
   const totalConvos = usage?.conversationsPerDay?.reduce((s, d) => s + d.count, 0) ?? 0;
@@ -290,6 +305,55 @@ export default function AnalyticsDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center gap-2">
+          <History className="h-5 w-5 text-muted-foreground" />
+          <CardTitle className="text-base">Last 10 Questions Asked</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loadingRecent ? (
+            <div className="text-muted-foreground text-center py-4">Loading...</div>
+          ) : !recentQuestions?.length ? (
+            <div className="text-muted-foreground text-center py-4">No questions yet</div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[50%]">Question</TableHead>
+                  <TableHead>Asked By</TableHead>
+                  <TableHead className="text-right">When</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recentQuestions.map((q) => {
+                  const date = new Date(q.createdAt);
+                  const timeAgo = formatTimeAgo(date);
+                  return (
+                    <TableRow key={q.id}>
+                      <TableCell>
+                        <div className="font-medium line-clamp-2">{q.content}</div>
+                        {q.conversationTitle && (
+                          <div className="text-xs text-muted-foreground mt-0.5 truncate max-w-[300px]" title={q.conversationTitle}>
+                            {q.conversationTitle}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="text-sm">{q.firstName} {q.lastName}</div>
+                        <div className="text-xs text-muted-foreground">{q.userEmail}</div>
+                      </TableCell>
+                      <TableCell className="text-right text-sm text-muted-foreground whitespace-nowrap">
+                        {timeAgo}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

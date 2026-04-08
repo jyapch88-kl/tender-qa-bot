@@ -37,6 +37,7 @@ import type {
   HealthStatus,
   ListUsersParams,
   MessageSource,
+  RecentQuestion,
   SendMessageBody,
   TenderDocument,
   TopDocument,
@@ -1020,6 +1021,81 @@ export function useGetAiPerformance<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetAiPerformanceQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get the 10 most recent user questions (admin only)
+ */
+export const getGetRecentQuestionsUrl = () => {
+  return `/api/admin/metrics/recent-questions`;
+};
+
+export const getRecentQuestions = async (
+  options?: RequestInit,
+): Promise<RecentQuestion[]> => {
+  return customFetch<RecentQuestion[]>(getGetRecentQuestionsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRecentQuestionsQueryKey = () => {
+  return [`/api/admin/metrics/recent-questions`] as const;
+};
+
+export const getGetRecentQuestionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRecentQuestions>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRecentQuestions>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRecentQuestionsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getRecentQuestions>>
+  > = ({ signal }) => getRecentQuestions({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRecentQuestions>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRecentQuestionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRecentQuestions>>
+>;
+export type GetRecentQuestionsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get the 10 most recent user questions (admin only)
+ */
+
+export function useGetRecentQuestions<
+  TData = Awaited<ReturnType<typeof getRecentQuestions>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRecentQuestions>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRecentQuestionsQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

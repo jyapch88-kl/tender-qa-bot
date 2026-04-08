@@ -216,4 +216,35 @@ router.get("/admin/metrics/ai-performance", requireAdmin, async (req, res): Prom
   });
 });
 
+router.get("/admin/metrics/recent-questions", requireAdmin, async (_req, res): Promise<void> => {
+  const recentQuestions = await db.execute<{
+    id: number;
+    content: string;
+    user_email: string;
+    first_name: string | null;
+    last_name: string | null;
+    created_at: string;
+    conversation_title: string | null;
+  }>(sql`
+    SELECT m.id, m.content, u.email as user_email, u.first_name, u.last_name,
+           m.created_at::text as created_at, c.title as conversation_title
+    FROM messages m
+    INNER JOIN conversations c ON c.id = m.conversation_id
+    INNER JOIN user_access u ON u.id = c.user_id
+    WHERE m.role = 'user'
+    ORDER BY m.created_at DESC
+    LIMIT 10
+  `);
+
+  res.json(recentQuestions.rows.map(r => ({
+    id: r.id,
+    content: r.content,
+    userEmail: r.user_email,
+    firstName: r.first_name,
+    lastName: r.last_name,
+    createdAt: r.created_at,
+    conversationTitle: r.conversation_title,
+  })));
+});
+
 export default router;

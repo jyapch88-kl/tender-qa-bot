@@ -263,6 +263,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/AiPerformance"
 
+  /admin/metrics/recent-questions:
+    get:
+      operationId: getRecentQuestions
+      tags: [admin]
+      summary: Get the 10 most recent user questions (admin only)
+      responses:
+        "200":
+          description: Recent questions list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RecentQuestion"
+
   /documents:
     get:
       operationId: listDocuments
@@ -923,6 +938,32 @@ components:
         - tokensPerDay
         - noContextCount
         - totalQueries
+
+    RecentQuestion:
+      type: object
+      properties:
+        id:
+          type: integer
+        content:
+          type: string
+        userEmail:
+          type: string
+        firstName:
+          type: ["string", "null"]
+        lastName:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        conversationTitle:
+          type: ["string", "null"]
+      required:
+        - id
+        - content
+        - userEmail
+        - firstName
+        - lastName
+        - createdAt
+        - conversationTitle
 
     Bookmark:
       type: object

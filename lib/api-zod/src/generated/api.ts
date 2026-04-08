@@ -213,6 +213,22 @@ export const GetAiPerformanceResponse = zod.object({
 });
 
 /**
+ * @summary Get the 10 most recent user questions (admin only)
+ */
+export const GetRecentQuestionsResponseItem = zod.object({
+  id: zod.number(),
+  content: zod.string(),
+  userEmail: zod.string(),
+  firstName: zod.string().nullable(),
+  lastName: zod.string().nullable(),
+  createdAt: zod.string(),
+  conversationTitle: zod.string().nullable(),
+});
+export const GetRecentQuestionsResponse = zod.array(
+  GetRecentQuestionsResponseItem,
+);
+
+/**
  * @summary List all tender documents (admin only)
  */
 export const ListDocumentsResponseItem = zod.object({
