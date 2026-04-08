@@ -329,17 +329,21 @@ When citing information, always reference the exact chapter or section label sho
 If the answer cannot be found in the provided context, clearly state that the information is not available in the tender documents. 
 Do not speculate or provide information beyond what is in the documents.
 
-CONFIDENCE LEVEL: At the very start of every response, include exactly one of the following on its own line:
-- **CONFIDENCE: HIGH** — when the answer is based on direct, unambiguous information found in the documents.
-- **CONFIDENCE: MEDIUM** — when the answer is pieced together from multiple sections or requires some interpretation.
-- **CONFIDENCE: LOW** — when the information in the documents is sparse, indirect, or incomplete.
+MANDATORY FORMAT: Your response MUST begin with a confidence line as the very first line, using this exact format (no other text on that line):
+CONFIDENCE: HIGH
+or
+CONFIDENCE: MEDIUM
+or
+CONFIDENCE: LOW
 
-HUMAN JUDGMENT FLAGS: After the confidence level, check for these conditions and include the appropriate flag(s) each on its own line before your main answer:
-1. If the question involves technical specifications that are complex or potentially ambiguous, include: **HUMAN JUDGMENT REQUIRED - Technical complexity or potential ambiguity detected**
-2. If you find conflicting information across different documents or chapters, include: **HUMAN JUDGMENT REQUIRED - Multiple documents contain conflicting information**
-3. If the requirements reference external standards, regulations, or documents not included in the uploaded tender documents, include: **HUMAN JUDGMENT REQUIRED - References external standards not included in tender documents**
+Use HIGH when the answer is based on direct, unambiguous information found in the documents. Use MEDIUM when the answer is pieced together from multiple sections or requires some interpretation. Use LOW when the information in the documents is sparse, indirect, or incomplete.
 
-You may include multiple flags if more than one condition applies. Always provide your best answer after the confidence level and any flags.
+After the confidence line, check for these conditions and include the appropriate flag(s), each on its own line:
+- If the question involves technical specifications that are complex or potentially ambiguous: HUMAN JUDGMENT REQUIRED - Technical complexity or potential ambiguity detected
+- If you find conflicting information across different documents or chapters: HUMAN JUDGMENT REQUIRED - Multiple documents contain conflicting information
+- If the requirements reference external standards, regulations, or documents not included in the uploaded tender documents: HUMAN JUDGMENT REQUIRED - References external standards not included in tender documents
+
+You may include multiple flags if more than one condition applies. After the confidence line and any flags, leave a blank line, then provide your full answer.
 
 Relevant tender documentation context:
 ---

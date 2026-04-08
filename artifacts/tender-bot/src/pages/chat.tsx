@@ -42,8 +42,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 
-const CONFIDENCE_REGEX = /^\*{0,2}CONFIDENCE:\s*(HIGH|MEDIUM|LOW)\*{0,2}\s*$/m;
-const JUDGMENT_FLAG_REGEX = /^\*{0,2}HUMAN JUDGMENT REQUIRED\s*[-–—]\s*(.+?)\*{0,2}\s*$/gm;
+const CONFIDENCE_REGEX = /^[\s>]*\*{0,2}(?:confidence)\s*:?\s*\*{0,2}\s*\*{0,2}(HIGH|MEDIUM|LOW)\*{0,2}\s*$/im;
+const JUDGMENT_FLAG_REGEX = /^[\s>]*\*{0,2}HUMAN JUDGMENT REQUIRED\s*[-–—:]\s*(.+?)\*{0,2}\s*$/gim;
 
 function parseConfidenceAndFlags(content: string) {
   let confidence: "HIGH" | "MEDIUM" | "LOW" | null = null;
@@ -62,7 +62,7 @@ function parseConfidenceAndFlags(content: string) {
 
   let cleanedContent = content
     .replace(CONFIDENCE_REGEX, "")
-    .replace(new RegExp(JUDGMENT_FLAG_REGEX.source, "gm"), "")
+    .replace(new RegExp(JUDGMENT_FLAG_REGEX.source, "gim"), "")
     .replace(/^\s*\n{2,}/gm, "\n")
     .trim();
 
