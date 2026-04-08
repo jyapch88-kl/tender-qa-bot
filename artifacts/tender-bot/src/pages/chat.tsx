@@ -34,9 +34,94 @@ import {
   Sparkles,
   History,
   X,
+  ShieldAlert,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
+
+const CONFIDENCE_REGEX = /^\*{0,2}CONFIDENCE:\s*(HIGH|MEDIUM|LOW)\*{0,2}\s*$/m;
+const JUDGMENT_FLAG_REGEX = /^\*{0,2}HUMAN JUDGMENT REQUIRED\s*[-–—]\s*(.+?)\*{0,2}\s*$/gm;
+
+function parseConfidenceAndFlags(content: string) {
+  let confidence: "HIGH" | "MEDIUM" | "LOW" | null = null;
+  const flags: string[] = [];
+
+  const confMatch = content.match(CONFIDENCE_REGEX);
+  if (confMatch) {
+    confidence = confMatch[1] as "HIGH" | "MEDIUM" | "LOW";
+  }
+
+  let flagMatch;
+  const flagRe = new RegExp(JUDGMENT_FLAG_REGEX.source, "gm");
+  while ((flagMatch = flagRe.exec(content)) !== null) {
+    flags.push(flagMatch[1].trim());
+  }
+
+  let cleanedContent = content
+    .replace(CONFIDENCE_REGEX, "")
+    .replace(new RegExp(JUDGMENT_FLAG_REGEX.source, "gm"), "")
+    .replace(/^\s*\n{2,}/gm, "\n")
+    .trim();
+
+  return { confidence, flags, cleanedContent };
+}
+
+function ConfidenceBadge({ level }: { level: "HIGH" | "MEDIUM" | "LOW" }) {
+  const config = {
+    HIGH: {
+      bg: "bg-green-100 dark:bg-green-950/50",
+      text: "text-green-700 dark:text-green-400",
+      border: "border-green-200 dark:border-green-800",
+      icon: CheckCircle2,
+      label: "High Confidence",
+    },
+    MEDIUM: {
+      bg: "bg-amber-100 dark:bg-amber-950/50",
+      text: "text-amber-700 dark:text-amber-400",
+      border: "border-amber-200 dark:border-amber-800",
+      icon: AlertTriangle,
+      label: "Medium Confidence",
+    },
+    LOW: {
+      bg: "bg-red-100 dark:bg-red-950/50",
+      text: "text-red-700 dark:text-red-400",
+      border: "border-red-200 dark:border-red-800",
+      icon: XCircle,
+      label: "Low Confidence",
+    },
+  }[level];
+
+  const Icon = config.icon;
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${config.bg} ${config.text} ${config.border}`}
+      data-testid={`confidence-badge-${level.toLowerCase()}`}
+    >
+      <Icon className="h-3.5 w-3.5" />
+      {config.label}
+    </span>
+  );
+}
+
+function HumanJudgmentFlag({ reason }: { reason: string }) {
+  return (
+    <div
+      className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-md border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-sm"
+      data-testid="human-judgment-flag"
+    >
+      <ShieldAlert className="h-4 w-4 mt-0.5 flex-shrink-0" />
+      <div>
+        <span className="font-semibold">Human Judgment Required</span>
+        <span className="mx-1">—</span>
+        <span>{reason}</span>
+      </div>
+    </div>
+  );
+}
 
 function MessageWithCitations({
   content,
@@ -45,7 +130,21 @@ function MessageWithCitations({
   content: string;
   messageId: number | null;
 }) {
-  return <Markdown content={content} messageId={messageId} />;
+  const { confidence, flags, cleanedContent } = parseConfidenceAndFlags(content);
+
+  return (
+    <div className="space-y-2.5">
+      {(confidence || flags.length > 0) && (
+        <div className="flex flex-col gap-2 mb-3">
+          {confidence && <ConfidenceBadge level={confidence} />}
+          {flags.map((flag, i) => (
+            <HumanJudgmentFlag key={i} reason={flag} />
+          ))}
+        </div>
+      )}
+      <Markdown content={cleanedContent} messageId={messageId} />
+    </div>
+  );
 }
 
 interface FollowUpChipsProps {
@@ -554,7 +653,7 @@ export default function Chat() {
                         <Bot className="h-4 w-4" />
                       </div>
                       <div className="px-4 py-3 rounded-lg max-w-[85%] bg-muted text-foreground">
-                        <Markdown content={streamedContent} />
+                        <MessageWithCitations content={streamedContent} messageId={null} />
                         <span className="inline-block w-1.5 h-4 ml-1 bg-primary animate-pulse align-middle" />
                       </div>
                     </div>

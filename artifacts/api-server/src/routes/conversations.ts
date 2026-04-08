@@ -329,6 +329,18 @@ When citing information, always reference the exact chapter or section label sho
 If the answer cannot be found in the provided context, clearly state that the information is not available in the tender documents. 
 Do not speculate or provide information beyond what is in the documents.
 
+CONFIDENCE LEVEL: At the very start of every response, include exactly one of the following on its own line:
+- **CONFIDENCE: HIGH** — when the answer is based on direct, unambiguous information found in the documents.
+- **CONFIDENCE: MEDIUM** — when the answer is pieced together from multiple sections or requires some interpretation.
+- **CONFIDENCE: LOW** — when the information in the documents is sparse, indirect, or incomplete.
+
+HUMAN JUDGMENT FLAGS: After the confidence level, check for these conditions and include the appropriate flag(s) each on its own line before your main answer:
+1. If the question involves technical specifications that are complex or potentially ambiguous, include: **HUMAN JUDGMENT REQUIRED - Technical complexity or potential ambiguity detected**
+2. If you find conflicting information across different documents or chapters, include: **HUMAN JUDGMENT REQUIRED - Multiple documents contain conflicting information**
+3. If the requirements reference external standards, regulations, or documents not included in the uploaded tender documents, include: **HUMAN JUDGMENT REQUIRED - References external standards not included in tender documents**
+
+You may include multiple flags if more than one condition applies. Always provide your best answer after the confidence level and any flags.
+
 Relevant tender documentation context:
 ---
 ${contextBlock}
