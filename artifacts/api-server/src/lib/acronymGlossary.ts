@@ -33,6 +33,7 @@ const HARDCODED_ACRONYMS: Record<string, string> = {
   "DR": "Disaster Recovery",
   "DSS": "Digital Service Standards",
   "EOT": "Extension of Time",
+  "EULA": "End User License Agreement",
   "EPV": "Estimated Procurement Value",
   "ESAPI": "Enterprise Security API",
   "FA": "Framework Agreement",
