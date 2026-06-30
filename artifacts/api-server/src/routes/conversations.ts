@@ -372,7 +372,7 @@ ${contextBlock}
     const startTime = Date.now();
 
     const stream = await openai.chat.completions.create({
-      model: "o4-mini",
+      model: "gpt-5-mini",
       messages: chatMessages,
       stream: true,
       stream_options: { include_usage: true },
@@ -442,7 +442,7 @@ ${contextBlock}
     let followUpSuggestions: string[] = [];
     try {
       const suggestionResponse = await openai.chat.completions.create({
-        model: "gpt-4.1-mini",
+        model: "gpt-5-mini",
         messages: [
           {
             role: "system",
